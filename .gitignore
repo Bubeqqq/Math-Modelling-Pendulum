@@ -1,0 +1,12 @@
+build/
+out/
+.cache/
+.vs/
+.vscode/*
+!.vscode/settings.json
+.idea/
+CMakeUserPresets.json
+compile_commands.json
+*.exe
+*.o
+*.obj

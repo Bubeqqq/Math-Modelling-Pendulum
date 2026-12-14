@@ -1,0 +1,10 @@
+{
+  "C_Cpp.default.compileCommands": "${workspaceFolder}/build/release/compile_commands.json",
+  "C_Cpp.default.cppStandard": "c++23",
+  "files.exclude": {
+    "**/.gitattributes": true,
+    "**/.gitignore": true,
+    ".vscode": true,
+    "build": true
+  }
+}
