@@ -25,6 +25,10 @@ public:
         position_ += delta_position;
     }
 
+    void substract_position(const Vec2& delta_position) {
+        position_ -= delta_position;
+    }
+
     void add_velocity(const Vec2& delta_velocity) {
         velocity_ += delta_velocity;
     }
