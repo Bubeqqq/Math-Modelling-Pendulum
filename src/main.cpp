@@ -1,4 +1,4 @@
-#include "gui/gui.h"
+#include "gui/gui.hpp"
 
 int main() {
     return gui::run();

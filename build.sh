@@ -4,10 +4,16 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 
+terminate() {
+    read -n 1 -s -r -p "Press any key to continue..." || true
+    echo
+    exit 1
+}
+
 if ! command -v cmake >/dev/null 2>&1; then
     echo "Error: cmake not found (Arch: sudo pacman -S cmake ninja base-devel)" >&2
-    exit 1
+    terminate
 fi
 
-cmake --preset release
-cmake --build --preset release
+cmake --preset release || terminate
+cmake --build --preset release || terminate

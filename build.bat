@@ -7,8 +7,13 @@ where cmake >nul 2>&1
 if errorlevel 1 (
     echo Error: cmake not found. Install: winget install Kitware.CMake Ninja-build.Ninja
     echo Then reopen the terminal.
-    exit /b 1
+    goto :terminate
 )
 
-cmake --preset release || exit /b 1
-cmake --build --preset release || exit /b 1
+cmake --preset release || goto :terminate
+cmake --build --preset release || goto :terminate
+exit /b 0
+
+:terminate
+pause
+exit /b 1
