@@ -1,9 +1,12 @@
-#pragma once
+module;
 
-#include "vec2.hpp"
-#include "utils/shortcuts.hpp"
+#include "utils/macros.hpp"
 
-class Point final {
+export module model.point;
+
+import model.vec2;
+
+export class Point final {
     PROPERTY(Vec2, position)
     PROPERTY(Vec2, velocity)
     CONST_PROPERTY(double, inverse_mass) // 0.0 for fixed points
@@ -25,7 +28,7 @@ public:
         position_ += delta_position;
     }
 
-    void substract_position(const Vec2& delta_position) {
+    void subtract_position(const Vec2& delta_position) {
         position_ -= delta_position;
     }
 

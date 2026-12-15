@@ -35,6 +35,7 @@ add_library(imgui STATIC
         ${imgui_SOURCE_DIR}/imgui_widgets.cpp
         ${imgui_SOURCE_DIR}/backends/imgui_impl_glfw.cpp
         ${imgui_SOURCE_DIR}/backends/imgui_impl_opengl3.cpp
+        src/utils/abort.cppm
 )
 target_include_directories(imgui PUBLIC
         ${imgui_SOURCE_DIR}
@@ -46,7 +47,6 @@ file(GLOB_RECURSE PROJECT_HEADERS CONFIGURE_DEPENDS "src/*.h")
 
 add_executable(pendulum
         src/main.cpp
-        src/gui/gui.cpp
         ${PROJECT_HEADERS}
 )
 target_include_directories(pendulum PRIVATE src)
