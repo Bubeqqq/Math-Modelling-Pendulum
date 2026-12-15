@@ -17,3 +17,5 @@ fi
 
 cmake --preset release || terminate
 cmake --build --preset release || terminate
+
+find . -maxdepth 4 -name "compile_commands.json" -not -path "./compile_commands.json" -exec ln -sf {} compile_commands.json \;

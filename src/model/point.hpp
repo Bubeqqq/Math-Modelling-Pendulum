@@ -34,4 +34,9 @@ public:
             velocity_ -= (1.0 + bounciness) * dot * normal;
         }
     }
+
+    void copy_state_from(const Point &other) {
+        position_ = other.position_;
+        velocity_ = other.velocity_;
+    }
 };
