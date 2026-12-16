@@ -2,7 +2,7 @@ module;
 
 export module gui.state;
 
-import utils.int;
+import utils.ints;
 
 export struct MainWindowState final {
     float new_point_x = 200.0f;

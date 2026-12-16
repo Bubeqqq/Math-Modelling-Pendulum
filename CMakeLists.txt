@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.21)
+cmake_minimum_required(VERSION 3.28)
 
 project(MathModellingPendulum VERSION 0.1.0 LANGUAGES CXX)
 
@@ -35,7 +35,6 @@ add_library(imgui STATIC
         ${imgui_SOURCE_DIR}/imgui_widgets.cpp
         ${imgui_SOURCE_DIR}/backends/imgui_impl_glfw.cpp
         ${imgui_SOURCE_DIR}/backends/imgui_impl_opengl3.cpp
-        src/utils/abort.cppm
 )
 target_include_directories(imgui PUBLIC
         ${imgui_SOURCE_DIR}
@@ -43,12 +42,21 @@ target_include_directories(imgui PUBLIC
 )
 target_link_libraries(imgui PUBLIC glfw OpenGL::GL)
 
-file(GLOB_RECURSE PROJECT_HEADERS CONFIGURE_DEPENDS "src/*.h")
+file(GLOB_RECURSE PROJECT_SOURCES CONFIGURE_DEPENDS "src/*.cpp")
+file(GLOB_RECURSE PROJECT_MODULES CONFIGURE_DEPENDS "src/*.cppm")
+file(GLOB_RECURSE PROJECT_HEADERS CONFIGURE_DEPENDS "src/*.h" "src/*.hpp")
 
 add_executable(pendulum
-        src/main.cpp
+        ${PROJECT_SOURCES}
         ${PROJECT_HEADERS}
 )
+
+target_sources(pendulum
+        PRIVATE
+            FILE_SET CXX_MODULES FILES
+                ${PROJECT_MODULES}
+)
+
 target_include_directories(pendulum PRIVATE src)
 target_link_libraries(pendulum PRIVATE imgui)
 

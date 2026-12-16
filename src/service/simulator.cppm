@@ -9,6 +9,7 @@ import model.vec2;
 import model.point;
 import model.line;
 import model.frame;
+import utils.ints;
 
 export class Simulator final {
     Frame last_frame_;
@@ -63,6 +64,9 @@ export class Simulator final {
 
             const double w1 = p1.inverse_mass();
             const double w2 = p2.inverse_mass();
+
+            if(w1 + w2 == 0)
+                return;
 
             const double dx = x2 - x1;
             const double dy = y2 - y1;

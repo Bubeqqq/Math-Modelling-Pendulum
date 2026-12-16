@@ -6,17 +6,16 @@ module;
 
 #include <imgui.h>
 
-#include "vm/pendulum_vm.hpp"
-
 export module gui.layout;
 
 import gui.state;
 import gui.run;
-import utils.int;
+import utils.ints;
+import vm.pendulum;
 
 [[nodiscard]]
-static const vm::PointData* find_point(
-    const std::span<const vm::PointData> points,
+static const PointData* find_point(
+    const std::span<const PointData> points,
     const uid id
 ) noexcept {
     for (const auto& pt : points) {
@@ -28,8 +27,8 @@ static const vm::PointData* find_point(
 }
 
 [[nodiscard]]
-static const vm::LineData* find_connection(
-    const std::span<const vm::LineData> connections,
+static const LineData* find_connection(
+    const std::span<const LineData> connections,
     const uid id
 ) noexcept {
     for (const auto& conn : connections) {
@@ -67,7 +66,7 @@ static float distance_sq_to_segment(
 
 static void draw_point_combo(
     const char* label,
-    const std::span<const vm::PointData> points,
+    const std::span<const PointData> points,
     uid& selected_id
 ) {
     char preview[32] = "None";
@@ -94,7 +93,7 @@ static void draw_point_combo(
 }
 
 static void draw_controls_panel(
-    vm::IPendulumViewModel& vm,
+    IPendulumViewModel& vm,
     MainWindowState& state,
     const float width,
     const float height
@@ -179,7 +178,7 @@ static void draw_controls_panel(
 }
 
 static void draw_pendulum_canvas(
-    vm::IPendulumViewModel& vm,
+    IPendulumViewModel& vm,
     MainWindowState& state,
     const float x_offset,
     const float width,
@@ -244,7 +243,7 @@ static void draw_pendulum_canvas(
             vm.select_point(id);
         } else {
             constexpr float point_hit_radius_sq = 11.0f * 11.0f;
-            const vm::PointData* hit_point = nullptr;
+            const PointData* hit_point = nullptr;
             for (const auto& pt : points) {
                 const float dx = mx - pt.x;
                 const float dy = my - pt.y;
@@ -259,7 +258,7 @@ static void draw_pendulum_canvas(
                 state.dragging_point = true;
             } else {
                 constexpr float line_hit_dist_sq = 6.0f * 6.0f;
-                const vm::LineData* hit_conn = nullptr;
+                const LineData* hit_conn = nullptr;
                 for (const auto& conn : connections) {
                     const auto* a = find_point(points, conn.point_a_id);
                     const auto* b = find_point(points, conn.point_b_id);
@@ -295,7 +294,7 @@ static void draw_pendulum_canvas(
     ImGui::End();
 }
 
-export inline void main_window(vm::IPendulumViewModel& vm) {
+export void main_window(IPendulumViewModel& vm) {
     constexpr int total_width = 1000;
     constexpr int total_height = 700;
     constexpr float controls_width = 280.0f;

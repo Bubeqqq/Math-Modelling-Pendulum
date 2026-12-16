@@ -6,7 +6,7 @@
 
 import gui.layout;
 import vm.pendulum;
-import utils.int;
+import utils.ints;
 
 namespace {
     class MockPendulumViewModel final : public IPendulumViewModel {

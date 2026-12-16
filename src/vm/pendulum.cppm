@@ -5,7 +5,7 @@ module;
 
 export module vm.pendulum;
 
-import utils.int;
+import utils.ints;
 
 export struct PointData final {
     uid id = 0;

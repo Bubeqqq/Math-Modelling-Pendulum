@@ -1,4 +1,4 @@
-module;
+/*module;
 
 #include <algorithm>
 #include <memory>
@@ -37,4 +37,7 @@ public:
      * Zmieniłem te indeksy z powrotem na adresy w pamięci, bo skomplikowałoby to kod w Shape,
      * a chciałem, żeby to się mogło skompilować.
      */
-};
+//};
+
+
+export module model.shape;

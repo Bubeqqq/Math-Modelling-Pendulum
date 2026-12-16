@@ -8,7 +8,7 @@ export module model.frame;
 import model.vec2;
 import model.point;
 import model.line;
-import utils.int;
+import utils.ints;
 
 export class Frame final {
     std::vector<Point> points_;
@@ -96,7 +96,7 @@ public:
     template <typename Func>
     void for_each_pair_of_point_and_line(Func &&func) {
         for (usize i = 0; i < points_.size(); i++) {
-            for (usize j = 0; j < lines_.size(); j++) {
+            for (usize j = i + 1; j < lines_.size(); j++) {
                 func(points_[i], lines_[j]);
             }
         }
