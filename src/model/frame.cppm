@@ -1,103 +1,78 @@
 module;
 
-#include <utility>
-#include <vector>
+#include <functional>
+#include <ranges>
+
+#include "utils/macros.hpp"
 
 export module model.frame;
 
 import model.vec2;
 import model.point;
 import model.line;
+import utils.vector_map;
 import utils.ints;
 
 export class Frame final {
-    std::vector<Point> points_;
-    std::vector<Line> lines_;
+    VectorMap<Point> points_{};
+    VectorMap<Line> lines_{};
 
 public:
-    Frame() = default;
+    explicit Frame() = default;
 
-    Frame(std::vector<Point> points, std::vector<Line> lines)
-        : points_(std::move(points)), lines_(std::move(lines)) {}
+    TEMPLATE_GET_TWICE((VectorMap<Point>& points()), ({ return points_; }))
+    TEMPLATE_GET_TWICE((VectorMap<Line>& lines()), ({ return lines_; }))
 
-    Frame(const Frame &) = default;
-    Frame(Frame &&) noexcept = default;
-    Frame &operator=(Frame &&) noexcept = default;
-
-    Frame &operator=(const Frame &other) {
-        if (this != &other) {
-            Frame copy(other);
-            points_.swap(copy.points_);
-            lines_.swap(copy.lines_);
-        }
-        return *this;
+    usize add_point(const Vec2 position, const Vec2 velocity, const double inverse_mass) {
+        return points_.add(Point(position, velocity, inverse_mass));
     }
 
-    usize add_point(const Vec2 &position, const double inverse_mass = 0.0) {
-        points_.emplace_back(position, inverse_mass);
-        return points_.size() - 1;
+    bool remove_point(const usize idx) {
+        return points_.remove(idx);
     }
 
-    usize add_point(const double x, const double y, const double inverse_mass = 0.0) {
-        points_.emplace_back(Vec2(x, y), inverse_mass);
-        return points_.size() - 1;
+    usize add_line(const usize p1_idx, const usize p2_idx, const double bounciness) {
+        return lines_.add(Line(p1_idx, p2_idx, bounciness, points_));
     }
 
-    usize add_point(const Vec2 &position, const Vec2 &velocity, const double inverse_mass = 0.0) {
-        points_.emplace_back(position, velocity, inverse_mass);
-        return points_.size() - 1;
+    bool remove_line(const usize idx) {
+        return lines_.remove(idx);
     }
 
-    void add_line(const usize p1_idx, const usize p2_idx, const double bounciness = 0.0) {
-        lines_.emplace_back(p1_idx, p2_idx, points_, bounciness);
-    }
-
-    Point &point(const usize idx) {
-        return points_[idx];
-    }
-
-    const Point &point(const usize idx) const {
-        return points_[idx];
-    }
-
-    std::vector<Line*> get_lines_with_point(const usize point_idx) {
-        std::vector<Line*> result;
-        for (Line &line : lines_) {
-            if (line.contains(point_idx)) {
-                result.push_back(&line);
-            }
-        }
-        return result;
-    }
-
-    template <typename Func>
-    void for_each_point(const Frame &other, Func &&func) {
-        for (usize i = 0; i < points_.size(); i++) {
-            func(points_[i], other.points_[i]);
+    void for_each_point(const std::function<void(usize, Point&)>& func) {
+        for (const usize idx: points_ | std::views::keys) {
+            func(idx, points_[idx]);
         }
     }
 
-    template <typename Func>
-    void for_each_line(Func &&func) {
-        for (usize i = 0; i < lines_.size(); i++) {
-            func(lines_[i]);
+    void for_each_line(const std::function<void(usize, Line&)>& func) {
+        for (const usize idx: lines_ | std::views::keys) {
+            func(idx, lines_[idx]);
         }
     }
 
-    template <typename Func>
-    void for_each_pair_of_points(Func &&func) {
-        for (usize i = 0; i < points_.size(); i++) {
-            for (usize j = 0; j < points_.size(); j++) {
-                func(points_[i], points_[j]);
+    void for_each_two_points(const std::function<void(usize, Point&, usize, Point&)>& func) {
+        for (const usize p1_idx: points_ | std::views::keys) {
+            for (const usize p2_idx: points_ | std::views::keys) {
+                if (p1_idx < p2_idx) {
+                    func(p1_idx, points_[p1_idx], p2_idx, points_[p2_idx]);
+                }
             }
         }
     }
 
-    template <typename Func>
-    void for_each_pair_of_point_and_line(Func &&func) {
-        for (usize i = 0; i < points_.size(); i++) {
-            for (usize j = i + 1; j < lines_.size(); j++) {
-                func(points_[i], lines_[j]);
+    void for_each_point_and_line(const std::function<void(usize, Point&, usize, Line&)>& func) {
+        for (const usize p_idx: points_ | std::views::keys) {
+            for (const usize l_idx: lines_ | std::views::keys) {
+                func(p_idx, points_[p_idx], l_idx, lines_[l_idx]);
+            }
+        }
+    }
+
+    void for_each_point_update(Frame& previous, const std::function<void(usize, Point&, Point&)>& func) {
+        for (const usize idx: points_ | std::views::keys) {
+            if (previous.points_.contains_key(idx)) {
+                func(idx, points_[idx], previous.points_[idx]);
             }
         }
     }

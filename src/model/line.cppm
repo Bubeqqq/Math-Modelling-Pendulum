@@ -1,6 +1,5 @@
 module;
 
-#include <vector>
 #include "utils/macros.hpp"
 
 export module model.line;
@@ -8,26 +7,31 @@ export module model.line;
 import model.vec2;
 import model.point;
 import utils.ints;
+import utils.vector_map;
+
+static double calculate_length(const Point& p1, const Point& p2) {
+    return (p1.position() - p2.position()).length();
+}
 
 export class Line final {
-    usize p1_idx_;
-    usize p2_idx_;
+    CONST_PROPERTY(usize, p1_idx)
+    CONST_PROPERTY(usize, p2_idx)
     CONST_PROPERTY(double, target_length)
     CONST_PROPERTY(double, bounciness)
 
 public:
-    explicit constexpr Line(const usize p1_idx, const usize p2_idx,
-                            const std::vector<Point>& points,
-                            const double bounciness = 0.0)
+    explicit Line(
+        const usize p1_idx,
+        const usize p2_idx,
+        const double bounciness,
+        const VectorMap<Point>& points
+    )
         : p1_idx_(p1_idx)
         , p2_idx_(p2_idx)
-        , target_length_((points[p1_idx].position() - points[p2_idx].position()).length())
+        , target_length_(calculate_length(points[p1_idx], points[p2_idx]))
         , bounciness_(bounciness) {}
 
-    bool contains(const usize point_idx) const {
-        return p1_idx_ == point_idx || p2_idx_ == point_idx;
+    GET bool contains(const usize p_idx) const {
+        return p_idx == p1_idx_ || p_idx == p2_idx_;
     }
-
-    usize p1_idx() const { return p1_idx_; }
-    usize p2_idx() const { return p2_idx_; }
 };

@@ -7,46 +7,45 @@ module;
 
 export module model.vec2;
 
-export struct Vec2 final {
-    static constexpr double EPSILON = 1.0e-6;
+static constexpr double EPSILON = 1.0e-6;
 
+export struct Vec2 final {
     double x = 0.0;
     double y = 0.0;
 
-    CONSTEXPR_FUN(Vec2, zero, {0, 0})
-    CONSTEXPR_FUN(Vec2, one, {1, 1})
-    CONSTEXPR_FUN(Vec2, up, {0, -1})
-    CONSTEXPR_FUN(Vec2, down, {0, 1})
-    CONSTEXPR_FUN(Vec2, left, {-1, 0})
-    CONSTEXPR_FUN(Vec2, right, {1, 0})
+    static constexpr Vec2 zero() noexcept { return Vec2(0.0, 0.0); }
+    static constexpr Vec2 one() noexcept { return Vec2(1.0, 1.0); }
+    static constexpr Vec2 up() noexcept { return Vec2(0.0, -1.0); }
+    static constexpr Vec2 down() noexcept { return Vec2(0.0, 1.0); }
+    static constexpr Vec2 left() noexcept { return Vec2(-1.0, 0.0); }
+    static constexpr Vec2 right() noexcept { return Vec2(1.0, 0.0); }
 
-public:
     explicit constexpr Vec2() noexcept = default;
-    constexpr Vec2(const double x, const double y) noexcept : x(x), y(y) {}
+    explicit constexpr Vec2(const double x, const double y) noexcept : x(x), y(y) {}
 
-    constexpr double length() const noexcept {
+    GET constexpr double length() const noexcept {
         return std::sqrt(x * x + y * y);
     }
 
-    constexpr Vec2 normalized() const noexcept {
+    GET constexpr Vec2 normalized() const noexcept {
         const double len = length();
-        return len > EPSILON ? Vec2{x / len, y / len} : right();
+        return len > EPSILON ? Vec2(x / len, y / len) : right();
     }
 
-    constexpr double dot(const Vec2& other) const noexcept {
+    GET constexpr double dot(const Vec2& other) const noexcept {
         return x * other.x + y * other.y;
     }
 
-    constexpr Vec2 rotate(const double angle) const noexcept {
+    GET constexpr Vec2 rotate(const double angle) const noexcept {
         const double cos_a = std::cos(angle);
         const double sin_a = std::sin(angle);
-        return {x * cos_a - y * sin_a, x * sin_a + y * cos_a};
+        return Vec2(x * cos_a - y * sin_a, x * sin_a + y * cos_a);
     }
 
     constexpr bool operator==(const Vec2&) const noexcept = default;
 
     constexpr Vec2 operator+() const noexcept { return *this; }
-    constexpr Vec2 operator-() const noexcept { return {-x, -y}; }
+    constexpr Vec2 operator-() const noexcept { return Vec2(-x, -y); }
 
     friend constexpr Vec2 operator+(Vec2 lhs, const Vec2& rhs) noexcept { return lhs += rhs; }
     friend constexpr Vec2 operator-(Vec2 lhs, const Vec2& rhs) noexcept { return lhs -= rhs; }
@@ -78,7 +77,7 @@ public:
         return *this;
     }
 
-    std::string to_display() const {
+    GET std::string to_display() const {
         return std::format("({}, {})", x, y);
     }
 };

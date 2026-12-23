@@ -1,18 +1,18 @@
 module;
 
 #include <stdexcept>
-#include <utility>
 
 #include <imgui.h>
 #include <imgui_impl_glfw.h>
 #include <imgui_impl_opengl3.h>
+#include <ostream>
 
 export module gui.run;
 
 import gui.window;
 
 export template <typename RenderFn>
-void run_window(const int width, const int height, const char* title, RenderFn&& render_ui) {
+void run_window(const int width, const int height, const char* title, RenderFn&& render_ui) noexcept {
     const Window window(width, height, title);
 
     IMGUI_CHECKVERSION();
@@ -28,7 +28,7 @@ void run_window(const int width, const int height, const char* title, RenderFn&&
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
 
-        std::forward<RenderFn>(render_ui)();
+        render_ui();
 
         ImGui::Render();
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());

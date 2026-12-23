@@ -8,14 +8,15 @@ module;
 
 export module gui.window;
 
-import utils.abort;
+import utils.process;
+import utils.pin;
 
-export class Window {
+export class Window final : public PinObject {
     PROPERTY(GLFWwindow*, native_handle)
 
 public:
     explicit Window(const int width, const int height, const char* title) {
-        assert(glfwInit(), "Failed to initialize GLFW");
+        process::assert(glfwInit(), "Failed to initialize GLFW.");
 
         glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
         glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
@@ -27,7 +28,7 @@ public:
         native_handle_ = glfwCreateWindow(width, height, title, nullptr, nullptr);
         if (!native_handle_) {
             glfwTerminate();
-            panic("Failed to create GLFW window");
+            process::panic("Failed to create GLFW window.");
         }
 
         glfwMakeContextCurrent(native_handle_);
@@ -53,13 +54,10 @@ public:
         glfwSwapBuffers(native_handle_);
     }
 
-    ~Window() {
+    ~Window() override {
         if (native_handle_) {
             glfwDestroyWindow(native_handle_);
         }
         glfwTerminate();
     }
-
-    Window(const Window&) = delete;
-    Window& operator=(const Window&) = delete;
 };

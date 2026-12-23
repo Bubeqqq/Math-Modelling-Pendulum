@@ -61,7 +61,7 @@ target_include_directories(pendulum PRIVATE src)
 target_link_libraries(pendulum PRIVATE imgui)
 
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-  target_compile_options(pendulum PRIVATE -Wall -Wextra -Wpedantic)
+  target_compile_options(pendulum PRIVATE -Wall -Wextra -Wpedantic -fno-exceptions)
   target_link_options(pendulum PRIVATE -static-libgcc -static-libstdc++)
   if(MINGW)
     target_link_libraries(pendulum PRIVATE stdc++exp)

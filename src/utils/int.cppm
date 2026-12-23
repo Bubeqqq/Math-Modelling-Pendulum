@@ -16,4 +16,3 @@ export using i32 = std::int32_t;
 export using i64 = std::int64_t;
 
 export using usize = std::size_t;
-export using uid = std::uint64_t;
