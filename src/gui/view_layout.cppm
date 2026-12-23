@@ -6,7 +6,6 @@ export module gui.view_layout;
 
 import service.pendulum_vm;
 import utils.pin;
-import utils.process;
 
 export class AppViewLayout final : public PinObject {
     PendulumViewModel& view_model_;

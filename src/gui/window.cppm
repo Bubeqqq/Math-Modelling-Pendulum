@@ -1,15 +1,13 @@
 module;
 
-#include <stdexcept>
-
 #include <GLFW/glfw3.h>
 
 #include "utils/macros.hpp"
 
 export module gui.window;
 
-import utils.process;
 import utils.pin;
+import utils.process;
 
 export class Window final : public PinObject {
     PROPERTY(GLFWwindow*, native_handle)

@@ -2,6 +2,7 @@ module;
 
 #include <cmath>
 #include <format>
+#include <string>
 
 #include "utils/macros.hpp"
 

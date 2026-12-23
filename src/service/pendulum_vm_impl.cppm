@@ -1,17 +1,17 @@
 module;
 
+#include <algorithm>
 #include <optional>
-#include <vector>
 
 #include "utils/macros.hpp"
 
 export module service.pendulum_vm_impl;
 
-import service.simulator;
-import model.point;
 import model.line;
+import model.point;
 import model.vec2;
 import service.pendulum_vm;
+import service.simulator;
 import utils.ints;
 import utils.vector_map;
 

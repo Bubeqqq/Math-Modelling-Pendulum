@@ -1,7 +1,7 @@
 module;
 
-#include <cstdint>
 #include <cstddef>
+#include <cstdint>
 
 export module utils.ints;
 

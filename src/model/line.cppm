@@ -4,8 +4,8 @@ module;
 
 export module model.line;
 
-import model.vec2;
 import model.point;
+import model.vec2;
 import utils.ints;
 import utils.vector_map;
 

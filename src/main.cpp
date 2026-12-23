@@ -1,6 +1,6 @@
+import gui.view_layout;
 import service.pendulum_vm_impl;
 import service.simulator_impl;
-import gui.view_layout;
 
 int main() {
     auto simulator = SimulatorImpl();

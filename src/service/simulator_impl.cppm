@@ -8,11 +8,11 @@ module;
 
 export module service.simulator_impl;
 
-import service.simulator;
-import model.vec2;
-import model.point;
-import model.line;
 import model.frame;
+import model.line;
+import model.point;
+import model.vec2;
+import service.simulator;
 import utils.ints;
 import utils.vector_map;
 

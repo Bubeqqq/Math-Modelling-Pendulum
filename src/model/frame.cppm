@@ -7,11 +7,11 @@ module;
 
 export module model.frame;
 
-import model.vec2;
-import model.point;
 import model.line;
-import utils.vector_map;
+import model.point;
+import model.vec2;
 import utils.ints;
+import utils.vector_map;
 
 export class Frame final {
     VectorMap<Point> points_{};
