@@ -27,62 +27,38 @@ constexpr double POINT_RADIUS = 6;
 constexpr double LINE_WIDTH = 1;
 
 export class SimulatorImpl final : public Simulator {
-    Frame frame_{};
-    Frame last_frame_{};
 
 public:
     explicit SimulatorImpl() = default;
 
-    GET const VectorMap<Point>& points() const override {
-        return frame_.points();
-    }
-    GET const VectorMap<Line>& lines() const override {
-        return frame_.lines();
-    }
-
-    usize add_point(const Vec2 position, const Vec2 velocity, const double inverse_mass) override {
-        return frame_.add_point(position, velocity, inverse_mass);
-    }
-    bool remove_point(const usize idx) override {
-        return frame_.remove_point(idx);
-    }
-    usize add_line(const usize p1_idx, const usize p2_idx, const double bounciness) override {
-        return frame_.add_line(p1_idx, p2_idx, bounciness);
-    }
-    bool remove_line(const usize idx) override {
-        return frame_.remove_line(idx);
-    }
-
-    // TODO: This is god object - it needs to be divided
-
-    void update(const double dt, const std::optional<usize> grab_idx, const Vec2 mouse_pos) override {
+    void update(double dt, Frame& frame, Frame& last_frame, std::optional<usize> optional_grab_idx, Vec2 mouse_pos) override{
         const double sub_dt = dt / K_SUBSTEPS;
 
         for (usize j = 0; j < K_SUBSTEPS; j++) {
-            Frame frame_copy = frame_;
+            Frame frame_copy = frame;
 
-            update_gravitation(sub_dt);
+            update_gravitation(sub_dt, frame, last_frame);
 
-            if (grab_idx.has_value()) {
-                move_to_mouse(grab_idx.value(), mouse_pos);
+            if (optional_grab_idx.has_value()) {
+                move_to_mouse(optional_grab_idx.value(), mouse_pos, frame);
             }
 
             for (usize i = 0; i < K_ITERATIONS; i++) {
-                fix_lines();
-                check_points_collision();
-                check_point_line_collisions();
+                fix_lines(frame);
+                check_points_collision(frame);
+                check_point_line_collisions(frame);
             }
 
-            last_frame_ = std::move(frame_copy);
+            last_frame = std::move(frame_copy);
         }
     }
 
 private:
-    void update_gravitation(const double dt) {
+    void update_gravitation(const double dt, Frame& frame, Frame& last_frame) {
         double air_resistance = exp(-D * dt);
 
-        frame_.for_each_point_update(last_frame_,
-            [this, dt, air_resistance](auto, Point &p, const Point &p_last){
+        frame.for_each_point_update(last_frame,
+            [this, &frame, &last_frame, air_resistance, dt](auto, Point &p, const Point &p_last){
                 if(p.inverse_mass() != 0){
                     const double x = p.position().x;
                     const double y = p.position().y;
@@ -103,10 +79,10 @@ private:
         });
     }
 
-    void fix_lines() {
-        frame_.for_each_line([this](auto, const Line &l){
-            Point &p1 = frame_.points()[l.p1_idx()];
-            Point &p2 = frame_.points()[l.p2_idx()];
+    void fix_lines(Frame& frame) {
+        frame.for_each_line([this, &frame](auto, const Line &l){
+            Point &p1 = frame.points()[l.p1_idx()];
+            Point &p2 = frame.points()[l.p2_idx()];
 
             const double x1 = p1.position().x;
             const double y1 = p1.position().y;
@@ -137,8 +113,8 @@ private:
         });
     }
 
-    void move_to_mouse(const usize grab_idx, const Vec2 mouse_pos){
-        Point &p = frame_.points()[grab_idx];
+    void move_to_mouse(const usize grab_idx, const Vec2 mouse_pos, Frame& frame){
+        Point &p = frame.points()[grab_idx];
 
         const double x = p.position().x;
         const double y = p.position().y;
@@ -154,8 +130,8 @@ private:
         p.add_position(Vec2(sx, sy));
     }
 
-    void check_points_collision() {
-        frame_.for_each_two_points([this](auto, Point& p1, auto, Point& p2){
+    void check_points_collision(Frame& frame) {
+        frame.for_each_two_points([this, &frame](auto, Point& p1, auto, Point& p2){
             const double x1 = p1.position().x;
             const double y1 = p1.position().y;
             const double w1 = p1.inverse_mass();
@@ -191,13 +167,13 @@ private:
         });
     }
 
-    void check_point_line_collisions() {
+    void check_point_line_collisions(Frame& frame) {
         constexpr double R = 0.5 * LINE_WIDTH + POINT_RADIUS;
         constexpr double R_sq = R * R;
 
-        frame_.for_each_point_and_line([this, R, R_sq](auto, Point& p, auto, const Line& l) {
-            Point& p1 = frame_.points()[l.p1_idx()];
-            Point& p2 = frame_.points()[l.p2_idx()];
+        frame.for_each_point_and_line([this, R, R_sq, &frame](auto, Point& p, auto, const Line& l) {
+            Point& p1 = frame.points()[l.p1_idx()];
+            Point& p2 = frame.points()[l.p2_idx()];
 
             if (&p == &p1 || &p == &p2) return;
 
