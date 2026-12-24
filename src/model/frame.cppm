@@ -23,8 +23,8 @@ public:
     TEMPLATE_GET_TWICE((VectorMap<Point>& points()), ({ return points_; }))
     TEMPLATE_GET_TWICE((VectorMap<Line>& lines()), ({ return lines_; }))
 
-    usize add_point(const Vec2 position, const Vec2 velocity, const double inverse_mass) {
-        return points_.add(Point(position, velocity, inverse_mass));
+    usize add_point(const Vec2 position, const double inverse_mass) {
+        return points_.add(Point(position, inverse_mass));
     }
 
     bool remove_point(const usize idx) {

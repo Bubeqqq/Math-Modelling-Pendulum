@@ -39,8 +39,8 @@ public:
         simulation_speed_ = std::max(value, 0.0);
     }
 
-    usize add_point(const Vec2 position, const Vec2 velocity, const double inverse_mass) override {
-        return frame_buffer_.add_point(position, velocity, inverse_mass);
+    usize add_point(const Vec2 position, const double inverse_mass) override {
+        return frame_buffer_.add_point(position, inverse_mass);
     }
     bool remove_point(const usize p_idx) override {
         return frame_buffer_.remove_point(p_idx);

@@ -26,7 +26,7 @@ public:
     GET virtual const VectorMap<Point>& points() const = 0;
     GET virtual const VectorMap<Line>& lines() const = 0;
 
-    virtual usize add_point(Vec2 position, Vec2 velocity, double inverse_mass) = 0;
+    virtual usize add_point(Vec2 position, double inverse_mass) = 0;
     virtual bool remove_point(usize idx) = 0;
 
     virtual usize add_line(usize p1_idx, usize p2_idx, double bounciness) = 0;

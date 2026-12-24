@@ -52,8 +52,8 @@ public:
         return last_frame_;
     }
 
-    usize add_point(const Vec2 position, const Vec2 velocity, const double inverse_mass) override {
-        return frame_.add_point(position, velocity, inverse_mass);
+    usize add_point(const Vec2 position, const double inverse_mass) override {
+        return frame_.add_point(position, inverse_mass);
     }
     bool remove_point(const usize idx) override {
         return frame_.remove_point(idx);
