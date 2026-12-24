@@ -1,5 +1,7 @@
 module;
 
+#include <optional>
+
 #include "utils/macros.hpp"
 
 export module service.pendulum_vm_impl;
@@ -8,6 +10,7 @@ import model.frame;
 import model.line;
 import model.point;
 import model.vec2;
+import service.frame_double_buffer;
 import service.pendulum_vm;
 import service.simulator;
 import utils.ints;
@@ -15,14 +18,18 @@ import utils.vector_map;
 
 export class PendulumViewModelImpl final : public PendulumViewModel {
     Simulator& simulator_;
+    FrameDoubleBuffer& frame_buffer_;
 
     PROPERTY(bool, enabled, override)
     PROPERTY(usize, point_grab_idx, override)
     PROPERTY(usize, line_grab_idx, override)
+    GET_SET_PROPERTY(Vec2, mouse_pos, override)
+    PROPERTY(std::optional<usize>, drag_idx, override)
 
 public:
-    explicit PendulumViewModelImpl(Simulator& simulator)
+    explicit PendulumViewModelImpl(Simulator& simulator, FrameDoubleBuffer& frame_buffer)
         : simulator_(simulator)
+        , frame_buffer_(frame_buffer)
         , point_grab_idx_(NO_GRAB_IDX)
         , line_grab_idx_(NO_GRAB_IDX) {}
 
@@ -70,6 +77,10 @@ public:
         line_grab_idx_ = value;
         grab_normalize();
     }
+    void set_drag_idx(const std::optional<usize> value) override {
+        drag_idx_ = value;
+        grab_normalize();
+    }
     void set_enabled(const bool value) override {
         enabled_ = value;
         grab_normalize();
@@ -77,12 +88,12 @@ public:
 
     void update(const double dt) override {
         if (enabled_) {
-            simulator_.update(dt);
+            simulator_.update(dt, frame_buffer_.frame(), frame_buffer_.last_frame(), drag_idx_, mouse_pos_);
         }
     }
 
 private:
-    TEMPLATE_GET_TWICE((Frame& frame()), ({ return simulator_.frame(); }))
+    TEMPLATE_GET_TWICE((Frame& frame()), ({ return frame_buffer_.frame(); }))
 
     void grab_normalize() {
         if (enabled_ || !frame().contains_point(point_grab_idx_)) {
@@ -90,6 +101,9 @@ private:
         }
         if (enabled_ || !frame().contains_line(line_grab_idx_)) {
             line_grab_idx_ = NO_GRAB_IDX;
+        }
+        if (drag_idx_.has_value() && !frame().contains_point(drag_idx_.value())) {
+            drag_idx_.reset();
         }
     }
 };

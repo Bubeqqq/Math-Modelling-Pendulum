@@ -1,6 +1,7 @@
 module;
 
 #include <cmath>
+#include <optional>
 #include <ranges>
 #include <utility>
 
@@ -19,6 +20,7 @@ import utils.vector_map;
 
 constexpr usize K_SUBSTEPS = 8;
 constexpr double MAX_MOVEMENT = 2;
+constexpr double ALPHA = 0.3;
 constexpr usize K_ITERATIONS = 4;
 
 constexpr double D = 0.4;
@@ -28,41 +30,46 @@ constexpr double LINE_WIDTH = 1;
 
 // TODO: This is a god object (Verlet integration, line constraints, collisions) - it needs to be divided
 export class SimulatorImpl final : public Simulator {
-    Frame frame_{};
-    Frame last_frame_{};
-
 public:
     explicit SimulatorImpl() = default;
 
-    GET Frame& frame() override { return frame_; }
-
-    void update(const double dt) override {
+    void update(
+        const double dt,
+        Frame& frame,
+        Frame& last_frame,
+        const std::optional<usize> drag_idx,
+        const Vec2 mouse_pos
+    ) override {
         const double sub_dt = dt / K_SUBSTEPS;
 
         for (usize j = 0; j < K_SUBSTEPS; j++) {
-            Frame frame_copy = frame_;
+            Frame frame_copy = frame;
 
-            update_gravitation(sub_dt);
+            update_gravitation(sub_dt, frame, last_frame);
 
-            for (usize i = 0; i < K_ITERATIONS; i++) {
-                fix_lines();
-                check_points_collision();
-                check_point_line_collisions();
+            if (drag_idx.has_value()) {
+                move_to_mouse(frame, drag_idx.value(), mouse_pos);
             }
 
-            last_frame_ = std::move(frame_copy);
+            for (usize i = 0; i < K_ITERATIONS; i++) {
+                fix_lines(frame);
+                check_points_collision(frame);
+                check_point_line_collisions(frame);
+            }
+
+            last_frame = std::move(frame_copy);
         }
     }
 
 private:
-    void update_gravitation(const double dt) {
+    static void update_gravitation(const double dt, Frame& frame, const Frame& last_frame) {
         const double air_resistance = std::exp(-D * dt);
 
-        for (const usize p_idx : frame_.points() | std::views::keys) {
-            if (!last_frame_.contains_point(p_idx)) continue;
+        for (const usize p_idx : frame.points() | std::views::keys) {
+            if (!last_frame.contains_point(p_idx)) continue;
 
-            Point& point = frame_.points()[p_idx];
-            const Point& last_point = last_frame_.points()[p_idx];
+            Point& point = frame.points()[p_idx];
+            const Point& last_point = last_frame.points()[p_idx];
 
             if (point.inverse_mass() == 0) continue;
 
@@ -75,10 +82,10 @@ private:
         }
     }
 
-    void fix_lines() {
-        for (const Line& line : frame_.lines() | std::views::values) {
-            Point& p1 = frame_.points()[line.p1_idx()];
-            Point& p2 = frame_.points()[line.p2_idx()];
+    static void fix_lines(Frame& frame) {
+        for (const Line& line : frame.lines() | std::views::values) {
+            Point& p1 = frame.points()[line.p1_idx()];
+            Point& p2 = frame.points()[line.p2_idx()];
 
             const double w1 = p1.inverse_mass();
             const double w2 = p2.inverse_mass();
@@ -100,13 +107,24 @@ private:
         }
     }
 
-    void check_points_collision() {
-        for (const usize p1_idx : frame_.points() | std::views::keys) {
-            for (const usize p2_idx : frame_.points() | std::views::keys) {
+    static void move_to_mouse(Frame& frame, const usize drag_idx, const Vec2 mouse_pos) {
+        Point& point = frame.points()[drag_idx];
+
+        Vec2 s = ALPHA * (mouse_pos - point.position());
+        if (const double L = std::sqrt(s.dot(s)); L > MAX_MOVEMENT) {
+            s *= MAX_MOVEMENT / L;
+        }
+
+        point.add_position(s);
+    }
+
+    static void check_points_collision(Frame& frame) {
+        for (const usize p1_idx : frame.points() | std::views::keys) {
+            for (const usize p2_idx : frame.points() | std::views::keys) {
                 if (p1_idx >= p2_idx) continue;
 
-                Point& p1 = frame_.points()[p1_idx];
-                Point& p2 = frame_.points()[p2_idx];
+                Point& p1 = frame.points()[p1_idx];
+                Point& p2 = frame.points()[p2_idx];
 
                 const double w1 = p1.inverse_mass();
                 const double w2 = p2.inverse_mass();
@@ -132,14 +150,14 @@ private:
         }
     }
 
-    void check_point_line_collisions() {
+    static void check_point_line_collisions(Frame& frame) {
         constexpr double R = 0.5 * LINE_WIDTH + POINT_RADIUS;
         constexpr double R_sq = R * R;
 
-        for (Point& point: frame_.points() | std::views::values) {
-            for (Line& line: frame_.lines() | std::views::values) {
-                Point& p1 = frame_.points()[line.p1_idx()];
-                Point& p2 = frame_.points()[line.p2_idx()];
+        for (Point& point: frame.points() | std::views::values) {
+            for (Line& line: frame.lines() | std::views::values) {
+                Point& p1 = frame.points()[line.p1_idx()];
+                Point& p2 = frame.points()[line.p2_idx()];
 
                 if (&point == &p1 || &point == &p2) continue;
 

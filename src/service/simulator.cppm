@@ -1,14 +1,17 @@
 module;
 
+#include <optional>
+
 #include "utils/macros.hpp"
 
 export module service.simulator;
 
 import model.frame;
+import model.vec2;
+import utils.ints;
 import utils.pin;
 
 export class Simulator : public PinObject {
 public:
-    GET virtual Frame& frame() = 0;
-    virtual void update(double dt) = 0;
+    virtual void update(double dt, Frame& frame, Frame& last_frame, std::optional<usize> drag_idx, Vec2 mouse_pos) = 0;
 };

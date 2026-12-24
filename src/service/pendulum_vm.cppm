@@ -1,5 +1,7 @@
 module;
 
+#include <optional>
+
 #include "utils/macros.hpp"
 
 export module service.pendulum_vm;
@@ -35,6 +37,13 @@ public:
 
     GET virtual usize line_grab_idx() const = 0;
     virtual void set_line_grab_idx(usize value) = 0;
+
+    // Dragging a point with the mouse while the simulation is running.
+    GET virtual Vec2 mouse_pos() const = 0;
+    virtual void set_mouse_pos(Vec2 value) = 0;
+
+    GET virtual std::optional<usize> drag_idx() const = 0;
+    virtual void set_drag_idx(std::optional<usize> value) = 0;
 
     virtual void update(double dt) = 0;
 };
