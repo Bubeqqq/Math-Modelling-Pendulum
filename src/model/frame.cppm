@@ -69,6 +69,15 @@ public:
         return true;
     }
 
+    bool move_point(const usize p_idx, const Vec2 position) {
+        if (!contains_point(p_idx)) {
+            return false;
+        }
+
+        points_[p_idx].set_position(position);
+        return true;
+    }
+
     bool remove_line(const usize l_idx) {
         return lines_.remove(l_idx);
     }

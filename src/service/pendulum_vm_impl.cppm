@@ -2,6 +2,7 @@ module;
 
 #include <optional>
 
+#include "model/simulation_params.hpp"
 #include "utils/macros.hpp"
 
 export module service.pendulum_vm_impl;
@@ -58,6 +59,10 @@ public:
         return idx;
     }
 
+    bool move_point(usize idx, Vec2 position) override {
+        return frame_buffer_.move_point(idx, position);
+    }
+
     bool remove_point(const usize idx) override {
         const bool result = frame_buffer_.remove_point(idx);
         grab_normalize();
@@ -84,6 +89,10 @@ public:
     void set_enabled(const bool value) override {
         enabled_ = value;
         grab_normalize();
+    }
+
+    void set_params(const SimulatorParams params) override {
+        simulator_.set_params(params);
     }
 
     void update(const double dt) override {

@@ -3,6 +3,7 @@ module;
 #include <optional>
 
 #include "utils/macros.hpp"
+#include "model/simulation_params.hpp"
 
 export module service.pendulum_vm;
 
@@ -26,6 +27,8 @@ public:
     virtual usize add_point(Vec2 position, double inverse_mass) = 0;
     virtual usize add_line(usize p1_idx, usize p2_idx) = 0;
 
+    virtual bool move_point(usize idx, Vec2 position) = 0;
+
     virtual bool remove_point(usize idx) = 0;
     virtual bool remove_line(usize idx) = 0;
 
@@ -43,6 +46,8 @@ public:
 
     GET virtual std::optional<usize> drag_idx() const = 0;
     virtual void set_drag_idx(std::optional<usize> value) = 0;
+
+    virtual void set_params(const SimulatorParams params) = 0;
 
     virtual void update(double dt) = 0;
 };

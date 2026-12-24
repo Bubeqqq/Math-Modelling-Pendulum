@@ -30,5 +30,7 @@ public:
     virtual bool remove_point(usize idx) = 0;
     virtual bool remove_line(usize idx) = 0;
 
+    virtual bool move_point(usize idx, Vec2 position) = 0;
+
     virtual void push(Frame new_frame) = 0;
 };

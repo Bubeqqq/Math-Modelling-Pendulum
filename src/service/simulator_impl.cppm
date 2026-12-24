@@ -1,5 +1,6 @@
 module;
 
+#include "model/simulation_params.hpp"
 #include <cmath>
 #include <optional>
 #include <ranges>
@@ -21,12 +22,10 @@ constexpr double MAX_MOVEMENT = 2;
 constexpr double ALPHA = 0.3;
 constexpr usize K_ITERATIONS = 4;
 
-constexpr double D = 0.4;
-constexpr double G = 981.0;
-constexpr double POINT_RADIUS = 6;
-constexpr double LINE_WIDTH = 1;
-
 export class SimulatorImpl final : public Simulator {
+
+SimulatorParams simulationParams;
+
 public:
     explicit SimulatorImpl() = default;
 
@@ -58,9 +57,13 @@ public:
         }
     }
 
+    void set_params(const SimulatorParams params) override {
+        simulationParams = params;
+    }
+    
 private:
-    static void update_gravitation(const double dt, Frame& frame, const Frame& last_frame) {
-        const double air_resistance = std::exp(-D * dt);
+    void update_gravitation(const double dt, Frame& frame, const Frame& last_frame) {
+        const double air_resistance = std::exp(-simulationParams.damping * dt);
 
         for (const usize p_idx : frame.points() | std::views::keys) {
             if (!last_frame.contains_point(p_idx)) continue;
@@ -75,11 +78,11 @@ private:
                 d *= MAX_MOVEMENT / L;
             }
 
-            point.add_position(d + G * dt * dt * Vec2::down());
+            point.add_position(d + simulationParams.gravity * dt * dt * Vec2::down());
         }
     }
 
-    static void fix_lines(Frame& frame) {
+    void fix_lines(Frame& frame) {
         for (const Line& line : frame.lines() | std::views::values) {
             Point& p1 = frame.points()[line.p1_idx()];
             Point& p2 = frame.points()[line.p2_idx()];
@@ -104,7 +107,7 @@ private:
         }
     }
 
-    static void move_to_mouse(Frame& frame, const usize drag_idx, const Vec2 mouse_pos) {
+    void move_to_mouse(Frame& frame, const usize drag_idx, const Vec2 mouse_pos) {
         Point& point = frame.points()[drag_idx];
 
         Vec2 s = ALPHA * (mouse_pos - point.position());
@@ -115,7 +118,7 @@ private:
         point.add_position(s);
     }
 
-    static void check_points_collision(Frame& frame) {
+    void check_points_collision(Frame& frame) {
         for (const usize p1_idx : frame.points() | std::views::keys) {
             for (const usize p2_idx : frame.points() | std::views::keys) {
                 if (p1_idx >= p2_idx) continue;
@@ -132,7 +135,7 @@ private:
                 const Vec2 d = p2.position() - p1.position();
                 const double L = std::sqrt(d.dot(d));
 
-                if (constexpr double R = 2 * POINT_RADIUS; L < R) {
+                if (const double R = 2 * simulationParams.point_radius; L < R) {
                     const double change = R - L;
 
                     Vec2 n = Vec2::right();
@@ -147,9 +150,9 @@ private:
         }
     }
 
-    static void check_point_line_collisions(Frame& frame) {
-        constexpr double R = 0.5 * LINE_WIDTH + POINT_RADIUS;
-        constexpr double R_sq = R * R;
+    void check_point_line_collisions(Frame& frame) {
+        const double R = 0.5 * simulationParams.line_width + simulationParams.point_radius;
+        const double R_sq = R * R;
 
         for (Point& point: frame.points() | std::views::values) {
             for (Line& line: frame.lines() | std::views::values) {

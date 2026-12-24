@@ -52,6 +52,10 @@ public:
         return frame_.remove_line(idx);
     }
 
+    bool move_point(usize idx, Vec2 position) override {
+        return frame_.move_point(idx, position);
+    }
+
     void push(Frame new_frame) override {
         last_frame_ = std::move(frame_);
         frame_ = std::move(new_frame);

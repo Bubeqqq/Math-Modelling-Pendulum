@@ -15,6 +15,10 @@ public:
         : position_(position)
         , inverse_mass_(inverse_mass) {}
 
+    void set_position(const Vec2 pos){
+        position_ = pos;
+    }
+
     void add_position(const Vec2 delta_position) {
         position_ += delta_position;
     }

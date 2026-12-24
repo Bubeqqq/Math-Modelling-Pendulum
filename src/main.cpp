@@ -1,4 +1,7 @@
+#include <functional>
+
 import gui.view_layout;
+import gui.run;
 import service.frame_buffer_impl;
 import service.pendulum_vm_impl;
 import service.simulator_impl;
@@ -9,6 +12,9 @@ int main() {
     auto view_model = PendulumViewModelImpl(simulator, double_buffer);
     auto app_view = AppViewLayout(view_model);
 
-    app_view.show_window();
+    run_window(1280, 720, "Pendulum Simulator", [&] {
+        app_view.show_window();
+    });
+
     return 0;
 }
