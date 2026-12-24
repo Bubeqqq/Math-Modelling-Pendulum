@@ -20,14 +20,14 @@ public:
     GET virtual const VectorMap<Point>& points() const = 0;
     GET virtual const VectorMap<Line>& lines() const = 0;
 
-    GET virtual bool contains_point(usize p_idx) const = 0;
-    GET virtual bool contains_line(usize l_idx) const = 0;
+    GET virtual bool contains_point(usize idx) const = 0;
+    GET virtual bool contains_line(usize idx) const = 0;
 
     virtual usize add_point(Vec2 position, double inverse_mass) = 0;
     virtual usize add_line(usize p1_idx, usize p2_idx) = 0;
 
-    virtual bool remove_point(usize p_idx) = 0;
-    virtual bool remove_line(usize l_idx) = 0;
+    virtual bool remove_point(usize idx) = 0;
+    virtual bool remove_line(usize idx) = 0;
 
     GET virtual bool enabled() const = 0;
     virtual void set_enabled(bool value) = 0;
@@ -38,7 +38,6 @@ public:
     GET virtual usize line_grab_idx() const = 0;
     virtual void set_line_grab_idx(usize value) = 0;
 
-    // Dragging a point with the mouse while the simulation is running.
     GET virtual Vec2 mouse_pos() const = 0;
     virtual void set_mouse_pos(Vec2 value) = 0;
 

@@ -1,7 +1,7 @@
 import gui.view_layout;
+import service.frame_buffer_impl;
 import service.pendulum_vm_impl;
 import service.simulator_impl;
-import service.frame_double_buffer_impl;
 
 int main() {
     auto simulator = SimulatorImpl();

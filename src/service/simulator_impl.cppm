@@ -5,8 +5,6 @@ module;
 #include <ranges>
 #include <utility>
 
-#include "utils/macros.hpp"
-
 export module service.simulator_impl;
 
 import model.frame;
@@ -28,7 +26,6 @@ constexpr double G = 981.0;
 constexpr double POINT_RADIUS = 6;
 constexpr double LINE_WIDTH = 1;
 
-// TODO: This is a god object (Verlet integration, line constraints, collisions) - it needs to be divided
 export class SimulatorImpl final : public Simulator {
 public:
     explicit SimulatorImpl() = default;
