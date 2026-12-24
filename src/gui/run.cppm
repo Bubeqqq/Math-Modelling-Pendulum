@@ -1,5 +1,7 @@
 module;
 
+#include <functional>
+
 #include <imgui.h>
 #include <imgui_impl_glfw.h>
 #include <imgui_impl_opengl3.h>
@@ -8,8 +10,7 @@ export module gui.run;
 
 import gui.window;
 
-export template <typename RenderFn>
-void run_window(const int width, const int height, const char* title, RenderFn&& render_ui) noexcept {
+export void run_window(const int width, const int height, const char* title, const std::function<void()>& render_ui) {
     const Window window(width, height, title);
 
     IMGUI_CHECKVERSION();

@@ -8,7 +8,7 @@ module;
 
 export module model.vec2;
 
-static constexpr double EPSILON = 1.0e-6;
+import utils.epsilon;
 
 export struct Vec2 final {
     double x = 0.0;

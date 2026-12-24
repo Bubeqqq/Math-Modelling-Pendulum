@@ -6,6 +6,7 @@ module;
 
 export module gui.window;
 
+import gui.glfw_resources;
 import utils.pin;
 import utils.process;
 
@@ -14,7 +15,7 @@ export class Window final : public PinObject {
 
 public:
     explicit Window(const int width, const int height, const char* title) {
-        process::assert(glfwInit(), "Failed to initialize GLFW.");
+        glfw_resources::acquire();
 
         glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
         glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
@@ -25,7 +26,7 @@ public:
 
         native_handle_ = glfwCreateWindow(width, height, title, nullptr, nullptr);
         if (!native_handle_) {
-            glfwTerminate();
+            glfw_resources::release();
             process::panic("Failed to create GLFW window.");
         }
 
@@ -35,6 +36,7 @@ public:
 
     void begin_frame() const {
         glfwPollEvents();
+        glfwMakeContextCurrent(native_handle_);
         int width = 0;
         int height = 0;
         glfwGetFramebufferSize(native_handle_, &width, &height);
@@ -43,8 +45,7 @@ public:
         glClear(GL_COLOR_BUFFER_BIT);
     }
 
-    [[nodiscard]]
-    bool should_close() const {
+    GET bool should_close() const {
         return glfwWindowShouldClose(native_handle_);
     }
 
@@ -53,9 +54,7 @@ public:
     }
 
     ~Window() override {
-        if (native_handle_) {
-            glfwDestroyWindow(native_handle_);
-        }
-        glfwTerminate();
+        glfwDestroyWindow(native_handle_);
+        glfw_resources::release();
     }
 };
