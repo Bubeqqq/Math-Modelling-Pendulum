@@ -1,7 +1,8 @@
 module;
 
-#include <functional>
+#include <algorithm>
 #include <ranges>
+#include <vector>
 
 #include "utils/macros.hpp"
 
@@ -11,6 +12,7 @@ import model.line;
 import model.point;
 import model.vec2;
 import utils.ints;
+import utils.process;
 import utils.vector_map;
 
 export class Frame final {
@@ -23,57 +25,51 @@ public:
     TEMPLATE_GET_TWICE((VectorMap<Point>& points()), ({ return points_; }))
     TEMPLATE_GET_TWICE((VectorMap<Line>& lines()), ({ return lines_; }))
 
-    usize add_point(const Vec2 position, const Vec2 velocity, const double inverse_mass) {
-        return points_.add(Point(position, velocity, inverse_mass));
+    GET bool contains_point(const usize p_idx) const {
+        return points_.contains_key(p_idx);
     }
 
-    bool remove_point(const usize idx) {
-        return points_.remove(idx);
+    GET bool contains_line(const usize l_idx) const {
+        return lines_.contains_key(l_idx);
     }
 
-    usize add_line(const usize p1_idx, const usize p2_idx, const double bounciness) {
-        return lines_.add(Line(p1_idx, p2_idx, bounciness, points_));
+    usize add_point(const Vec2 position, const double inverse_mass) {
+        return points_.add(Point(position, inverse_mass));
     }
 
-    bool remove_line(const usize idx) {
-        return lines_.remove(idx);
+    usize add_line(const usize p1_idx, const usize p2_idx) {
+        process::assert(p1_idx != p2_idx, "A line must connect two different points.");
+        process::assert(contains_point(p1_idx), "Invalid reference: p1_idx.");
+        process::assert(contains_point(p2_idx), "Invalid reference: p2_idx.");
+
+        process::assert(std::ranges::none_of(lines_ | std::views::values, [p1_idx, p2_idx](const Line& line) {
+            return line.contains(p1_idx) && line.contains(p2_idx);
+        }), "A line between these two points already exists.");
+
+        return lines_.add(Line(p1_idx, p2_idx, points_));
     }
 
-    void for_each_point(const std::function<void(usize, Point&)>& func) {
-        for (const usize idx: points_ | std::views::keys) {
-            func(idx, points_[idx]);
+    bool remove_point(const usize p_idx) {
+        if (!contains_point(p_idx)) {
+            return false;
         }
-    }
 
-    void for_each_line(const std::function<void(usize, Line&)>& func) {
-        for (const usize idx: lines_ | std::views::keys) {
-            func(idx, lines_[idx]);
-        }
-    }
-
-    void for_each_two_points(const std::function<void(usize, Point&, usize, Point&)>& func) {
-        for (const usize p1_idx: points_ | std::views::keys) {
-            for (const usize p2_idx: points_ | std::views::keys) {
-                if (p1_idx < p2_idx) {
-                    func(p1_idx, points_[p1_idx], p2_idx, points_[p2_idx]);
-                }
+        std::vector<usize> lines_to_remove;
+        for (const usize l_idx : lines_ | std::views::keys) {
+            if (lines_[l_idx].contains(p_idx)) {
+                lines_to_remove.push_back(l_idx);
             }
         }
+
+        for (const usize l_idx : lines_to_remove) {
+            remove_line(l_idx);
+        }
+
+        points_.remove(p_idx);
+        return true;
     }
 
-    void for_each_point_and_line(const std::function<void(usize, Point&, usize, Line&)>& func) {
-        for (const usize p_idx: points_ | std::views::keys) {
-            for (const usize l_idx: lines_ | std::views::keys) {
-                func(p_idx, points_[p_idx], l_idx, lines_[l_idx]);
-            }
-        }
-    }
-
-    void for_each_point_update(Frame& previous, const std::function<void(usize, Point&, Point&)>& func) {
-        for (const usize idx: points_ | std::views::keys) {
-            if (previous.points_.contains_key(idx)) {
-                func(idx, points_[idx], previous.points_[idx]);
-            }
-        }
+    bool remove_line(const usize l_idx) {
+        return lines_.remove(l_idx);
     }
 };

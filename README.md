@@ -7,8 +7,8 @@ The executable links the GCC runtime statically, so it runs on any Windows witho
 ## Structure
 
 ```
-src/                   source code (main.cpp, app/ logic, gui/ interface)
-CMakeLists.txt         build recipe; new source files go into add_executable
+src/                   source code (C++26 modules + stray header files)
+CMakeLists.txt         build recipe; files in src/ are picked up automatically (glob)
 CMakePresets.json      presets: release, debug
 build.bat / build.sh   configure + build (release)
 run.bat / run.sh       run the program (release), waits for a key at the end
@@ -20,8 +20,10 @@ build/                 build output: build/release, build/debug (not in git)
 | Tool            | Windows                                 | Arch Linux                  |
 |-----------------|-----------------------------------------|-----------------------------|
 | GCC (>= 14)     | MSYS2: `pacman -S mingw-w64-x86_64-gcc` | `sudo pacman -S base-devel` |
-| CMake (>= 3.21) | `winget install Kitware.CMake`          | `sudo pacman -S cmake`      |
-| Ninja           | `winget install Ninja-build.Ninja`      | `sudo pacman -S ninja`      |
+| CMake (>= 3.28) | `winget install Kitware.CMake`          | `sudo pacman -S cmake`      |
+| Ninja (>= 1.11) | `winget install Ninja-build.Ninja`      | `sudo pacman -S ninja`      |
+
+CMake 3.28 and Ninja 1.11 are the minimum versions that can build C++ modules.
 
 GUI: Dear ImGui + GLFW (OpenGL 3.3) are downloaded automatically by CMake (FetchContent, needs internet and git on the first configure). Linux additionally needs the GLFW build dependencies:
 

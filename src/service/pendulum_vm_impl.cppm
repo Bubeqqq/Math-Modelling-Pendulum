@@ -1,12 +1,10 @@
 module;
 
-#include <algorithm>
-#include <optional>
-
 #include "utils/macros.hpp"
 
 export module service.pendulum_vm_impl;
 
+import model.frame;
 import model.line;
 import model.point;
 import model.vec2;
@@ -18,39 +16,80 @@ import utils.vector_map;
 export class PendulumViewModelImpl final : public PendulumViewModel {
     Simulator& simulator_;
 
-    GET_SET_PROPERTY(Vec2, mouse_pos, override)
-    GET_SET_PROPERTY(std::optional<usize>, grab_idx, override)
-    PROPERTY(double, simulation_speed, override)
+    PROPERTY(bool, enabled, override)
+    PROPERTY(usize, point_grab_idx, override)
+    PROPERTY(usize, line_grab_idx, override)
 
 public:
     explicit PendulumViewModelImpl(Simulator& simulator)
-        : simulator_(simulator) {}
+        : simulator_(simulator)
+        , point_grab_idx_(NO_GRAB_IDX)
+        , line_grab_idx_(NO_GRAB_IDX) {}
 
     GET const VectorMap<Point>& points() const override {
-        return simulator_.points();
+        return frame().points();
     }
     GET const VectorMap<Line>& lines() const override {
-        return simulator_.lines();
+        return frame().lines();
     }
 
-    void set_simulation_speed(const double value) override {
-        simulation_speed_ = std::max(value, 0.0);
+    GET bool contains_point(const usize p_idx) const override {
+        return frame().contains_point(p_idx);
+    }
+    GET bool contains_line(const usize l_idx) const override {
+        return frame().contains_line(l_idx);
     }
 
-    usize add_point(const Vec2 position, const Vec2 velocity, const double inverse_mass) override {
-        return simulator_.add_point(position, velocity, inverse_mass);
+    usize add_point(const Vec2 position, const double inverse_mass) override {
+        const usize idx = frame().add_point(position, inverse_mass);
+        set_point_grab_idx(idx);
+        return idx;
     }
+    usize add_line(const usize p1_idx, const usize p2_idx) override {
+        const usize idx = frame().add_line(p1_idx, p2_idx);
+        set_line_grab_idx(idx);
+        return idx;
+    }
+
     bool remove_point(const usize p_idx) override {
-        return simulator_.remove_point(p_idx);
-    }
-    usize add_line(const usize p1_idx, const usize p2_idx, const double bounciness) override {
-        return simulator_.add_line(p1_idx, p2_idx, bounciness);
+        const bool result = frame().remove_point(p_idx);
+        grab_normalize();
+        return result;
     }
     bool remove_line(const usize l_idx) override {
-        return simulator_.remove_line(l_idx);
+        const bool result = frame().remove_line(l_idx);
+        grab_normalize();
+        return result;
+    }
+
+    void set_point_grab_idx(const usize value) override {
+        point_grab_idx_ = value;
+        grab_normalize();
+    }
+    void set_line_grab_idx(const usize value) override {
+        line_grab_idx_ = value;
+        grab_normalize();
+    }
+    void set_enabled(const bool value) override {
+        enabled_ = value;
+        grab_normalize();
     }
 
     void update(const double dt) override {
-        simulator_.update(dt * simulation_speed_, grab_idx_, mouse_pos_);
+        if (enabled_) {
+            simulator_.update(dt);
+        }
+    }
+
+private:
+    TEMPLATE_GET_TWICE((Frame& frame()), ({ return simulator_.frame(); }))
+
+    void grab_normalize() {
+        if (enabled_ || !frame().contains_point(point_grab_idx_)) {
+            point_grab_idx_ = NO_GRAB_IDX;
+        }
+        if (enabled_ || !frame().contains_line(line_grab_idx_)) {
+            line_grab_idx_ = NO_GRAB_IDX;
+        }
     }
 };

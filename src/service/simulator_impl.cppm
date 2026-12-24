@@ -1,7 +1,7 @@
 module;
 
 #include <cmath>
-#include <optional>
+#include <ranges>
 #include <utility>
 
 #include "utils/macros.hpp"
@@ -13,12 +13,12 @@ import model.line;
 import model.point;
 import model.vec2;
 import service.simulator;
+import utils.epsilon;
 import utils.ints;
 import utils.vector_map;
 
 constexpr usize K_SUBSTEPS = 8;
 constexpr double MAX_MOVEMENT = 2;
-constexpr double ALPHA = 0.3;
 constexpr usize K_ITERATIONS = 4;
 
 constexpr double D = 0.4;
@@ -26,6 +26,7 @@ constexpr double G = 981.0;
 constexpr double POINT_RADIUS = 6;
 constexpr double LINE_WIDTH = 1;
 
+// TODO: This is a god object (Verlet integration, line constraints, collisions) - it needs to be divided
 export class SimulatorImpl final : public Simulator {
     Frame frame_{};
     Frame last_frame_{};
@@ -33,39 +34,15 @@ export class SimulatorImpl final : public Simulator {
 public:
     explicit SimulatorImpl() = default;
 
-    GET const VectorMap<Point>& points() const override {
-        return frame_.points();
-    }
-    GET const VectorMap<Line>& lines() const override {
-        return frame_.lines();
-    }
+    GET Frame& frame() override { return frame_; }
 
-    usize add_point(const Vec2 position, const Vec2 velocity, const double inverse_mass) override {
-        return frame_.add_point(position, velocity, inverse_mass);
-    }
-    bool remove_point(const usize idx) override {
-        return frame_.remove_point(idx);
-    }
-    usize add_line(const usize p1_idx, const usize p2_idx, const double bounciness) override {
-        return frame_.add_line(p1_idx, p2_idx, bounciness);
-    }
-    bool remove_line(const usize idx) override {
-        return frame_.remove_line(idx);
-    }
-
-    // TODO: This is god object - it needs to be divided
-
-    void update(const double dt, const std::optional<usize> grab_idx, const Vec2 mouse_pos) override {
+    void update(const double dt) override {
         const double sub_dt = dt / K_SUBSTEPS;
 
         for (usize j = 0; j < K_SUBSTEPS; j++) {
             Frame frame_copy = frame_;
 
             update_gravitation(sub_dt);
-
-            if (grab_idx.has_value()) {
-                move_to_mouse(grab_idx.value(), mouse_pos);
-            }
 
             for (usize i = 0; i < K_ITERATIONS; i++) {
                 fix_lines();
@@ -79,175 +56,133 @@ public:
 
 private:
     void update_gravitation(const double dt) {
-        double air_resistance = exp(-D * dt);
+        const double air_resistance = std::exp(-D * dt);
 
-        frame_.for_each_point_update(last_frame_,
-            [this, dt, air_resistance](auto, Point &p, const Point &p_last){
-                if(p.inverse_mass() != 0){
-                    const double x = p.position().x;
-                    const double y = p.position().y;
+        for (const usize p_idx : frame_.points() | std::views::keys) {
+            if (!last_frame_.contains_point(p_idx)) continue;
 
-                    const double x_prev = p_last.position().x;
-                    const double y_prev = p_last.position().y;
+            Point& point = frame_.points()[p_idx];
+            const Point& last_point = last_frame_.points()[p_idx];
 
-                    double dx = (x - x_prev) * air_resistance;
-                    double dy = (y - y_prev) * air_resistance;
+            if (point.inverse_mass() == 0) continue;
 
-                    if(const double L = sqrt(dx * dx + dy * dy); L > MAX_MOVEMENT){
-                        dx = dx * MAX_MOVEMENT / L;
-                        dy = dy * MAX_MOVEMENT / L;
-                    }
+            Vec2 d = (point.position() - last_point.position()) * air_resistance;
+            if (const double L = std::sqrt(d.dot(d)); L > MAX_MOVEMENT) {
+                d *= MAX_MOVEMENT / L;
+            }
 
-                    p.add_position(Vec2(dx, dy + G * dt * dt));
-                }
-        });
+            point.add_position(d + G * dt * dt * Vec2::down());
+        }
     }
 
     void fix_lines() {
-        frame_.for_each_line([this](auto, const Line &l){
-            Point &p1 = frame_.points()[l.p1_idx()];
-            Point &p2 = frame_.points()[l.p2_idx()];
+        for (const Line& line : frame_.lines() | std::views::values) {
+            Point& p1 = frame_.points()[line.p1_idx()];
+            Point& p2 = frame_.points()[line.p2_idx()];
 
-            const double x1 = p1.position().x;
-            const double y1 = p1.position().y;
             const double w1 = p1.inverse_mass();
-
-            const double x2 = p2.position().x;
-            const double y2 = p2.position().y;
             const double w2 = p2.inverse_mass();
+            const double w_sum = w1 + w2;
 
-            if (w1 + w2 == 0) return;
+            if (w_sum == 0.0) continue;
 
-            const double dx = x2 - x1;
-            const double dy = y2 - y1;
+            const Vec2 d = p2.position() - p1.position();
+            const double L = std::sqrt(d.dot(d));
 
-            const double L = sqrt(dx * dx + dy * dy);
-            const double L0 = l.target_length();
+            if (L < EPSILON) continue;
 
+            const Vec2 n = d / L;
+            const double L0 = line.target_length();
             const double error = L - L0;
 
-            const double nx = dx / L;
-            const double ny = dy / L;
-
-            const double ua = w1 / (w1 + w2);
-            const double ub = w2 / (w1 + w2);
-
-            p1.add_position(Vec2(ua*error*nx, ua*error*ny));
-            p2.subtract_position(Vec2(ub*error*nx, ub*error*ny));
-        });
-    }
-
-    void move_to_mouse(const usize grab_idx, const Vec2 mouse_pos){
-        Point &p = frame_.points()[grab_idx];
-
-        const double x = p.position().x;
-        const double y = p.position().y;
-
-        double sx = ALPHA * (mouse_pos.x - x);
-        double sy = ALPHA * (mouse_pos.y - y);
-
-        if (const double L = sqrt(sx * sx + sy * sy); L > MAX_MOVEMENT) {
-            sx = sx * MAX_MOVEMENT / L;
-            sy = sy * MAX_MOVEMENT / L;
+            p1.add_position(n * error * w1 / w_sum);
+            p2.subtract_position(n * error * w2 / w_sum);
         }
-
-        p.add_position(Vec2(sx, sy));
     }
 
     void check_points_collision() {
-        frame_.for_each_two_points([this](auto, Point& p1, auto, Point& p2){
-            const double x1 = p1.position().x;
-            const double y1 = p1.position().y;
-            const double w1 = p1.inverse_mass();
+        for (const usize p1_idx : frame_.points() | std::views::keys) {
+            for (const usize p2_idx : frame_.points() | std::views::keys) {
+                if (p1_idx >= p2_idx) continue;
 
-            const double x2 = p2.position().x;
-            const double y2 = p2.position().y;
-            const double w2 = p2.inverse_mass();
+                Point& p1 = frame_.points()[p1_idx];
+                Point& p2 = frame_.points()[p2_idx];
 
-            if (w1 + w2 == 0.0) return;
+                const double w1 = p1.inverse_mass();
+                const double w2 = p2.inverse_mass();
+                const double w_sum = w1 + w2;
 
-            const double dx = x2 - x1;
-            const double dy = y2 - y1;
+                if (w_sum == 0.0) continue;
 
-            const double L = sqrt(dx * dx + dy * dy);
+                const Vec2 d = p2.position() - p1.position();
+                const double L = std::sqrt(d.dot(d));
 
-            if (constexpr double R = 2 * POINT_RADIUS; L < R){
-                const double change = R - L;
-                double nx = 1.0;
-                double ny = 0.0;
+                if (constexpr double R = 2 * POINT_RADIUS; L < R) {
+                    const double change = R - L;
 
-                if(L > 1e-6){
-                    nx = dx / L;
-                    ny = dy / L;
+                    Vec2 n = Vec2::right();
+                    if(L > EPSILON){
+                        n = d / L;
+                    }
+
+                    p1.subtract_position(n * change * w1 / w_sum);
+                    p2.add_position(n * change * w2 / w_sum);
                 }
-
-                const double ua = w1 / (w1 + w2);
-                const double ub = w2 / (w1 + w2);
-
-                p1.subtract_position(Vec2(ua * change * nx, ua * change * ny));
-                p2.add_position(Vec2(ub * change * nx, ub * change * ny));
             }
-
-        });
+        }
     }
 
     void check_point_line_collisions() {
         constexpr double R = 0.5 * LINE_WIDTH + POINT_RADIUS;
         constexpr double R_sq = R * R;
 
-        frame_.for_each_point_and_line([this, R, R_sq](auto, Point& p, auto, const Line& l) {
-            Point& p1 = frame_.points()[l.p1_idx()];
-            Point& p2 = frame_.points()[l.p2_idx()];
+        for (Point& point: frame_.points() | std::views::values) {
+            for (Line& line: frame_.lines() | std::views::values) {
+                Point& p1 = frame_.points()[line.p1_idx()];
+                Point& p2 = frame_.points()[line.p2_idx()];
 
-            if (&p == &p1 || &p == &p2) return;
+                if (&point == &p1 || &point == &p2) continue;
 
-            const double wp = p.inverse_mass();
-            const double w1 = p1.inverse_mass();
-            const double w2 = p2.inverse_mass();
+                const double wp = point.inverse_mass();
+                const double w1 = p1.inverse_mass();
+                const double w2 = p2.inverse_mass();
 
-            const double ux = p2.position().x - p1.position().x;
-            const double uy = p2.position().y - p1.position().y;
-            const double u_len_sq = ux * ux + uy * uy;
+                const Vec2 u = p2.position() - p1.position();
+                const double u_len_sq = u.dot(u);
 
-            if (u_len_sq < 1e-12) return;
+                if (u_len_sq < EPSILON_SQ) continue;
 
-            const double vx = p.position().x - p1.position().x;
-            const double vy = p.position().y - p1.position().y;
+                const Vec2 v = point.position() - p1.position();
+                double t = v.dot(u) / u_len_sq;
 
-            double t = (vx * ux + vy * uy) / u_len_sq;
+                if (t < 0.0) t = 0.0;
+                if (t > 1.0) t = 1.0;
 
-            if (t < 0.0) t = 0.0;
-            if (t > 1.0) t = 1.0;
+                const Vec2 q = p1.position() + t * u;
+                const Vec2 d = point.position() - q;
 
-            const double qx = p1.position().x + t * ux;
-            const double qy = p1.position().y + t * uy;
+                if (const double dist_sq = d.dot(d); dist_sq < R_sq) {
+                    const double W = wp + (1.0 - t) * (1.0 - t) * w1 + t * t * w2;
+                    if (W <= EPSILON_SQ) continue;
 
-            const double dx = p.position().x - qx;
-            const double dy = p.position().y - qy;
+                    const double L = std::sqrt(dist_sq);
+                    const double change = R - L;
 
-            if (const double dist_sq = dx * dx + dy * dy; dist_sq < R_sq) {
-                const double W = wp + (1.0 - t) * (1.0 - t) * w1 + t * t * w2;
-                if (W <= 1e-12) return;
+                    Vec2 n;
+                    if (L < EPSILON) {
+                        const double lu = std::sqrt(u_len_sq);
+                        n = Vec2(-u.y / lu, u.x / lu);
+                    } else {
+                        n = d / L;
+                    }
 
-                const double L = std::sqrt(dist_sq);
-                const double change = R - L;
+                    const double lambda = change / W;
 
-                double nx, ny;
-                if (L < 1e-6) {
-                    const double L_u = std::sqrt(u_len_sq);
-                    nx = -uy / L_u;
-                    ny = ux / L_u;
-                } else {
-                    nx = dx / L;
-                    ny = dy / L;
+                    point.add_position(wp * lambda * n);
+                    p1.subtract_position((1.0 - t) * w1 * lambda * n);
+                    p2.subtract_position(t * w2 * lambda * n);
                 }
-
-                const double lambda = change / W;
-
-                p.add_position(Vec2(wp * lambda * nx, wp * lambda * ny));
-                p1.subtract_position(Vec2((1.0 - t) * w1 * lambda * nx, (1.0 - t) * w1 * lambda * ny));
-                p2.subtract_position(Vec2(t * w2 * lambda * nx, t * w2 * lambda * ny));
             }
-        });
+        }
     }
 };
