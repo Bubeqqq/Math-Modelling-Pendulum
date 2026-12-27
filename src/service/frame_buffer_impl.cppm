@@ -1,6 +1,7 @@
 module;
 
 #include <utility>
+#include <new>
 
 #include "utils/macros.hpp"
 
@@ -58,6 +59,11 @@ public:
 
     void push(Frame new_frame) override {
         last_frame_ = std::move(frame_);
+        frame_ = std::move(new_frame);
+    }
+
+    void set_new_frame(Frame new_frame) override {
+        last_frame_ = new_frame;
         frame_ = std::move(new_frame);
     }
 };

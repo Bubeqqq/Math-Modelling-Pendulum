@@ -8,6 +8,7 @@ module;
 export module service.pendulum_vm;
 
 import model.line;
+import model.frame;
 import model.point;
 import model.vec2;
 import utils.ints;
@@ -48,6 +49,8 @@ public:
     virtual void set_drag_idx(std::optional<usize> value) = 0;
 
     virtual void set_params(const SimulatorParams params) = 0;
+
+    virtual void set_frame(Frame frame) = 0;
 
     virtual void update(double dt) = 0;
 };

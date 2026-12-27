@@ -33,4 +33,6 @@ public:
     virtual bool move_point(usize idx, Vec2 position) = 0;
 
     virtual void push(Frame new_frame) = 0;
+
+    virtual void set_new_frame(Frame new_frame) = 0;
 };

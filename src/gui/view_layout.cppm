@@ -1,9 +1,10 @@
 module;
 
 #include <algorithm>
-#include <cmath>
+#include <string>
 #include <optional>
 #include <ranges>
+#include <format>
 
 #include <imgui.h>
 
@@ -14,10 +15,12 @@ export module gui.view_layout;
 import model.line;
 import model.point;
 import model.vec2;
+import model.presets;
 import service.pendulum_vm;
 import utils.ints;
 import utils.pin;
 import utils.vector_map;
+import gui.camera;
 
 export class AppViewLayout final : public PinObject {
     static constexpr double DEFAULT_D = 0.4;
@@ -28,6 +31,7 @@ export class AppViewLayout final : public PinObject {
     static constexpr float SIDEBAR_WIDTH = 300.0f;
 
     PendulumViewModel& view_model_;
+    Camera& camera_;
 
     // Simulation params
     double damping_ = DEFAULT_D;
@@ -41,8 +45,8 @@ export class AppViewLayout final : public PinObject {
     double new_point_mass_ = 1.0;
 
 public:
-    explicit AppViewLayout(PendulumViewModel& view_model)
-        : view_model_(view_model) {}
+    explicit AppViewLayout(PendulumViewModel& view_model, Camera& camera)
+        : view_model_(view_model), camera_(camera) {}
 
     void show_window() {
         const double dt = std::min(static_cast<double>(ImGui::GetIO().DeltaTime), 0.05);
@@ -92,12 +96,85 @@ private:
             ImGui::Spacing();
             render_editor_controls();
             ImGui::Spacing();
+            render_preset_menu();
+            ImGui::Spacing();
+            render_points_list();
+            ImGui::Spacing();
             render_help_section();
         }
         ImGui::EndChild();
 
         ImGui::PopStyleVar();
         ImGui::PopStyleColor();
+    }
+
+    void render_preset_menu(){
+        if (ImGui::BeginCombo("##Presets", "Load preset...")) {
+            for (const auto& preset : presets::ALL) {
+                if (ImGui::Selectable(preset.name.data())) {
+                    view_model_.set_frame(preset.create());
+                }
+            }
+            ImGui::EndCombo();
+        }
+    }
+
+    void render_points_list() {
+        ImGui::TextDisabled("Point list");
+        ImGui::Separator();
+        ImGui::Spacing();
+
+        const auto& points = view_model_.points();
+        const usize selected_idx = view_model_.point_grab_idx();
+
+        constexpr ImGuiTableFlags table_flags =
+            ImGuiTableFlags_RowBg |
+            ImGuiTableFlags_BordersOuter |
+            ImGuiTableFlags_BordersInnerV |
+            ImGuiTableFlags_ScrollY;
+
+        if (ImGui::BeginTable("##PointsTable", 4, table_flags, ImVec2(-1.0f, 180.0f))) {
+            ImGui::TableSetupScrollFreeze(0, 1);
+            ImGui::TableSetupColumn("ID", ImGuiTableColumnFlags_WidthFixed, 42.0f);
+            ImGui::TableSetupColumn("X", ImGuiTableColumnFlags_WidthStretch);
+            ImGui::TableSetupColumn("Y", ImGuiTableColumnFlags_WidthStretch);
+            ImGui::TableSetupColumn("Type", ImGuiTableColumnFlags_WidthFixed, 46.0f);
+            ImGui::TableHeadersRow();
+
+            for (const usize p_idx : points | std::views::keys) {
+                const Point& point = points[p_idx];
+                const Vec2 pos = point.position();
+                const bool is_selected = (p_idx == selected_idx);
+                const bool is_fixed = (point.inverse_mass() == 0.0);
+
+                ImGui::TableNextRow();
+                ImGui::PushID(static_cast<int>(p_idx));
+
+                ImGui::TableSetColumnIndex(0);
+                const std::string label = std::format("#{}", p_idx);
+                if (ImGui::Selectable(label.c_str(), is_selected, ImGuiSelectableFlags_SpanAllColumns)) {
+                    view_model_.set_point_grab_idx(p_idx);
+                    view_model_.set_line_grab_idx(NO_GRAB_IDX);
+                }
+
+                ImGui::TableSetColumnIndex(1);
+                ImGui::Text("%.1f", pos.x);
+
+                ImGui::TableSetColumnIndex(2);
+                ImGui::Text("%.1f", pos.y);
+
+                ImGui::TableSetColumnIndex(3);
+                if (is_fixed) {
+                    ImGui::TextColored(ImVec4(0.92f, 0.37f, 0.33f, 1.0f), "Fixed");
+                } else {
+                    ImGui::TextColored(ImVec4(0.31f, 0.69f, 1.0f, 1.0f), "Dynamic");
+                }
+
+                ImGui::PopID();
+            }
+
+            ImGui::EndTable();
+        }
     }
 
     void render_simulation_controls() {
@@ -273,7 +350,7 @@ private:
             ImGui::InvisibleButton(
                 "##PendulumCanvas",
                 canvas_sz,
-                ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight
+                ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight | ImGuiButtonFlags_MouseButtonMiddle
             );
 
             const bool is_hovered = ImGui::IsItemHovered();
@@ -282,9 +359,14 @@ private:
 
             draw_list->PushClipRect(canvas_p0, canvas_p1, true);
             draw_grid(draw_list, canvas_p0, canvas_p1);
+
+            const int vtx_start = draw_list->VtxBuffer.Size;
             draw_pendulum(draw_list, canvas_p0);
+            camera_.translate_vertices(draw_list, vtx_start, canvas_p0);
+
             draw_canvas_overlay(draw_list, canvas_p0);
             draw_list->PopClipRect();
+
         }
         ImGui::EndChild();
 
@@ -293,7 +375,22 @@ private:
 
     void handle_canvas_input(const ImVec2 canvas_p0, const bool is_hovered, const bool is_active) {
         const ImGuiIO& io = ImGui::GetIO();
-        const Vec2 mouse_world = to_world(canvas_p0, io.MousePos);
+
+        // Moving the canvas
+
+        // Moving
+        if (is_active && ImGui::IsMouseDragging(ImGuiMouseButton_Middle, 0.0f)) {
+            camera_.move(Vec2(io.MouseDelta.x, io.MouseDelta.y));
+        }
+
+        // Scaling
+        if (is_hovered && io.MouseWheel != 0.0f) {
+            camera_.zoom_into(io, canvas_p0);
+        }
+
+        //
+
+        const Vec2 mouse_world = camera_.to_world(canvas_p0, io.MousePos);
 
         if (is_hovered || is_active) {
             view_model_.set_mouse_pos(mouse_world);
@@ -346,12 +443,6 @@ private:
             }
         }
 
-        if(ImGui::IsKeyPressed(ImGuiKey_ModShift) && ImGui::IsMouseClicked(ImGuiMouseButton_Left)){
-            if (view_model_.point_grab_idx() != NO_GRAB_IDX) {
-                view_model_.move_point(view_model_.point_grab_idx(), mouse_world);
-            }
-        }
-
         if (ImGui::IsKeyPressed(ImGuiKey_Delete) || ImGui::IsKeyPressed(ImGuiKey_Backspace)) {
             if (view_model_.point_grab_idx() != NO_GRAB_IDX) {
                 view_model_.remove_point(view_model_.point_grab_idx());
@@ -383,8 +474,8 @@ private:
         // 1. Lines
         for (const usize l_idx : lines | std::views::keys) {
             const Line& line = lines[l_idx];
-            const ImVec2 a = to_screen(canvas_p0, points[line.p1_idx()].position());
-            const ImVec2 b = to_screen(canvas_p0, points[line.p2_idx()].position());
+            const ImVec2 a = camera_.to_screen(canvas_p0, points[line.p1_idx()].position());
+            const ImVec2 b = camera_.to_screen(canvas_p0, points[line.p2_idx()].position());
 
             const bool is_selected = (l_idx == view_model_.line_grab_idx());
             const ImU32 color = is_selected
@@ -396,15 +487,15 @@ private:
 
         // 2. Pull vector
         if (const auto drag = view_model_.drag_idx(); drag.has_value() && view_model_.contains_point(drag.value())) {
-            const ImVec2 p = to_screen(canvas_p0, points[drag.value()].position());
-            const ImVec2 m = to_screen(canvas_p0, view_model_.mouse_pos());
+            const ImVec2 p = camera_.to_screen(canvas_p0, points[drag.value()].position());
+            const ImVec2 m = camera_.to_screen(canvas_p0, view_model_.mouse_pos());
             draw_list->AddLine(p, m, IM_COL32(110, 210, 255, 140), 1.5f);
         }
 
         // 3. Points
         for (const usize p_idx : points | std::views::keys) {
             const Point& point = points[p_idx];
-            const ImVec2 center = to_screen(canvas_p0, point.position());
+            const ImVec2 center = camera_.to_screen(canvas_p0, point.position());
 
             const bool is_fixed = (point.inverse_mass() == 0.0);
             const bool is_selected = (p_idx == view_model_.point_grab_idx());
@@ -504,18 +595,4 @@ private:
         const Vec2 proj = a + t * ab;
         return (p - proj).length();
     }
-
-    static ImVec2 to_screen(const ImVec2 origin, const Vec2 world) {
-        return ImVec2(
-            origin.x + static_cast<float>(world.x),
-            origin.y + static_cast<float>(world.y)
-        );
-    }
-
-    static Vec2 to_world(const ImVec2 origin, const ImVec2 screen) {
-        return Vec2(
-            static_cast<double>(screen.x - origin.x),
-            static_cast<double>(screen.y - origin.y)
-        );
-    }
-};
+}

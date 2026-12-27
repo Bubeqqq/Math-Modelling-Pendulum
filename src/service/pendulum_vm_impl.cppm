@@ -95,6 +95,11 @@ public:
         simulator_.set_params(params);
     }
 
+    void set_frame(Frame frame) override {
+        grab_normalize();
+        frame_buffer_.set_new_frame(frame);
+    }
+
     void update(const double dt) override {
         if (enabled_) {
             simulator_.update(dt, frame_buffer_.frame(), frame_buffer_.last_frame(), drag_idx_, mouse_pos_);
