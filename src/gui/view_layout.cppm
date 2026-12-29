@@ -9,6 +9,7 @@ module;
 #include <imgui.h>
 
 #include "model/simulation_params.hpp"
+#include "utils/macros.hpp"
 
 export module gui.view_layout;
 
@@ -108,7 +109,7 @@ private:
         ImGui::PopStyleColor();
     }
 
-    void render_preset_menu(){
+    void render_preset_menu() {
         if (ImGui::BeginCombo("##Presets", "Load preset...")) {
             for (const auto& preset : presets::ALL) {
                 if (ImGui::Selectable(preset.name.data())) {
@@ -531,7 +532,7 @@ private:
         draw_list->AddText(text_pos, badge_col, badge);
     }
 
-    std::optional<usize> find_point_at(const Vec2 world_pos) const {
+    GET std::optional<usize> find_point_at(const Vec2 world_pos) const {
         const double hit_radius = std::max(point_radius_ + 5.0, 10.0);
         const double hit_radius_sq = hit_radius * hit_radius;
 
@@ -550,7 +551,7 @@ private:
         return closest;
     }
 
-    std::optional<usize> find_line_at(const Vec2 world_pos) const {
+    GET std::optional<usize> find_line_at(const Vec2 world_pos) const {
         const double hit_dist = std::max(line_width_ * 0.5 + 5.0, 6.0);
 
         std::optional<usize> closest;
@@ -595,4 +596,4 @@ private:
         const Vec2 proj = a + t * ab;
         return (p - proj).length();
     }
-}
+};
