@@ -6,6 +6,8 @@ module;
 
 #include <imgui.h>
 
+#include "utils/macros.hpp"
+
 export module gui.canvas;
 
 import gui.imvec;
@@ -176,7 +178,7 @@ private:
         );
     }
 
-    std::string tool_hint() const {
+    GET std::string tool_hint() const {
         switch (editor_.tool()) {
             case Tool::Select:
                 return "Select: click to select, drag a point to move it";
