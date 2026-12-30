@@ -10,7 +10,7 @@ export module gui.run;
 
 import gui.window;
 
-export void run_window(const int width, const int height, const char* title, const std::function<void()>& render_ui) {
+export void run_window(const int width, const int height, const char* title, const std::function<void(double dt)>& render_ui) {
     const Window window(width, height, title);
 
     IMGUI_CHECKVERSION();
@@ -26,7 +26,7 @@ export void run_window(const int width, const int height, const char* title, con
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
 
-        render_ui();
+        render_ui(ImGui::GetIO().DeltaTime);
 
         ImGui::Render();
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());

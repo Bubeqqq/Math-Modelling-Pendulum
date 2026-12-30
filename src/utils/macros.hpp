@@ -49,9 +49,3 @@ public: \
     GETTER(type, name, __VA_ARGS__) \
     SETTER(type, name, __VA_ARGS__) \
 private:
-
-// 4. Templates
-
-#define TEMPLATE_GET_TWICE(head, body, ...) \
-    GET UNPACK head __VA_ARGS__ UNPACK body \
-    GET const UNPACK head const __VA_ARGS__ UNPACK body

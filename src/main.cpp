@@ -2,26 +2,31 @@
 
 import data.params;
 import data.presets;
-import gui.view_layout;
+import gui.app_view;
 import gui.run;
-import gui.camera;
-import model.structs;
-import service.pendulum_vm_impl;
-import service.simulator_impl;
+import model.camera;
+import service.editor;
+import service.pendulum_vm;
+import service.simulator;
 
 int main() {
-    const std::vector<SimulationPreset>& presets = presets::all();
-    const EditorParams& edt_params = params::editor_default();
-    const SimulationParams& sim_params = params::simulation_default();
-
-    auto simulator = SimulatorImpl(sim_params);
-    auto view_model = PendulumViewModelImpl(simulator);
-    
+    auto simulator = Simulator(params::simulation_default(), params::time_default());
+    auto view_model = PendulumViewModel(simulator);
+    auto editor = Editor(view_model, params::editor_default());
     auto camera = Camera();
-    auto app_view = AppViewLayout(view_model, camera, presets, edt_params, sim_params);
 
-    run_window(1280, 720, "Pendulum Simulator", [&] {
-        app_view.show_window();
+    auto app_view = AppView(
+        view_model,
+        editor,
+        camera,
+        presets::all(),
+        params::simulation_default(),
+        params::time_default()
+    );
+
+    run_window(1280, 720, "Pendulum Simulator", [&](const double dt) {
+        view_model.update(dt);
+        app_view.show(dt);
     });
 
     return 0;

@@ -1,8 +1,6 @@
 export module data.params;
 
 import model.structs;
-import model.frame;
-import model.vec2;
 
 export namespace params {
 
@@ -21,6 +19,14 @@ export namespace params {
             .gravity = 981.0,
             .point_radius = 6.0,
             .line_width = 1.0,
+        };
+        return X;
+    }
+
+    const TimeParams& time_default() {
+        static constexpr TimeParams X {
+            .speed = 1.0,
+            .ticks_per_second = 480,
         };
         return X;
     }

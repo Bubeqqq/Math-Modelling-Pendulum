@@ -1,6 +1,7 @@
 module;
 
 #include <algorithm>
+#include <optional>
 #include <ranges>
 #include <vector>
 
@@ -8,11 +9,12 @@ module;
 
 export module model.frame;
 
+import model.bounds;
+import model.element;
 import model.line;
 import model.point;
 import model.vec2;
 import utils.ints;
-import utils.process;
 import utils.vector_map;
 
 export class Frame final {
@@ -22,8 +24,15 @@ export class Frame final {
 public:
     explicit Frame() = default;
 
-    TEMPLATE_GET_TWICE((VectorMap<Point>& points()), ({ return points_; }))
-    TEMPLATE_GET_TWICE((VectorMap<Line>& lines()), ({ return lines_; }))
+    GET VectorMap<Point>& points() { return points_; }
+    GET const VectorMap<Point>& points() const { return points_; }
+
+    GET VectorMap<Line>& lines() { return lines_; }
+    GET const VectorMap<Line>& lines() const { return lines_; }
+
+    GET bool empty() const {
+        return points_.empty();
+    }
 
     GET bool contains_point(const usize p_idx) const {
         return points_.contains_key(p_idx);
@@ -33,19 +42,31 @@ public:
         return lines_.contains_key(l_idx);
     }
 
-    usize add_point(const Vec2 position, const double inverse_mass) {
-        return points_.add(Point(position, inverse_mass));
+    GET bool contains(const ElementRef element) const {
+        return element.is_point() ? contains_point(element.idx) : contains_line(element.idx);
     }
 
-    usize add_line(const usize p1_idx, const usize p2_idx) {
-        process::assert(p1_idx != p2_idx, "A line must connect two different points.");
-        process::assert(contains_point(p1_idx), "Invalid reference: p1_idx.");
-        process::assert(contains_point(p2_idx), "Invalid reference: p2_idx.");
+    GET bool has_line_between(const usize p1_idx, const usize p2_idx) const {
+        return std::ranges::any_of(lines_ | std::views::values, [p1_idx, p2_idx](const Line& line) {
+            return line.connects(p1_idx, p2_idx);
+        });
+    }
 
-        process::assert(std::ranges::none_of(lines_ | std::views::values, [p1_idx, p2_idx](const Line& line) {
-            return line.contains(p1_idx) && line.contains(p2_idx);
-        }), "A line between these two points already exists.");
+    GET bool can_connect(const usize p1_idx, const usize p2_idx) const {
+        return p1_idx != p2_idx
+            && contains_point(p1_idx)
+            && contains_point(p2_idx)
+            && !has_line_between(p1_idx, p2_idx);
+    }
 
+    usize add_point(const Vec2 position, const double mass, const bool fixed) {
+        return points_.add(Point(position, mass, fixed));
+    }
+
+    std::optional<usize> add_line(const usize p1_idx, const usize p2_idx) {
+        if (!can_connect(p1_idx, p2_idx)) {
+            return std::nullopt;
+        }
         return lines_.add(Line(p1_idx, p2_idx, points_));
     }
 
@@ -73,11 +94,27 @@ public:
         return lines_.remove(l_idx);
     }
 
-    bool move_point(const usize p_idx, const Vec2 position) {
-        if (!contains_point(p_idx)) {
-            return false;
+    bool remove(const ElementRef element) {
+        return element.is_point() ? remove_point(element.idx) : remove_line(element.idx);
+    }
+
+    void fit_lines_to_point(const usize p_idx) {
+        for (Line& line : lines_ | std::views::values) {
+            if (line.contains(p_idx)) {
+                line.fit_to(points_);
+            }
         }
-        points_[p_idx].set_position(position);
-        return true;
+    }
+
+    GET std::optional<Bounds> bounds() const {
+        std::optional<Bounds> result;
+        for (const Point& point : points_ | std::views::values) {
+            if (result.has_value()) {
+                result->include(point.position());
+            } else {
+                result = Bounds{point.position(), point.position()};
+            }
+        }
+        return result;
     }
 };

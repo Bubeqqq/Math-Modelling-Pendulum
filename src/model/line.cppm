@@ -16,7 +16,7 @@ static double calculate_length(const Point& p1, const Point& p2) {
 export class Line final {
     CONST_PROPERTY(usize, p1_idx)
     CONST_PROPERTY(usize, p2_idx)
-    CONST_PROPERTY(double, target_length)
+    PROPERTY(double, target_length)
 
 public:
     explicit Line(
@@ -30,5 +30,13 @@ public:
 
     GET bool contains(const usize p_idx) const {
         return p_idx == p1_idx_ || p_idx == p2_idx_;
+    }
+
+    GET bool connects(const usize p1_idx, const usize p2_idx) const {
+        return contains(p1_idx) && contains(p2_idx);
+    }
+
+    void fit_to(const VectorMap<Point>& points) {
+        target_length_ = calculate_length(points[p1_idx_], points[p2_idx_]);
     }
 };

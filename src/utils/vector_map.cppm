@@ -1,7 +1,7 @@
 module;
 
 #include <initializer_list>
-#include <unordered_map>
+#include <map>
 #include <utility>
 
 #include "utils/macros.hpp"
@@ -12,17 +12,16 @@ import utils.ints;
 
 export template <typename T>
 class VectorMap final {
-    std::unordered_map<usize, T> map_{};
+    std::map<usize, T> map_{};
     usize next_{};
 
 public:
-    using iterator = std::unordered_map<usize, T>::iterator;
-    using const_iterator = std::unordered_map<usize, T>::const_iterator;
+    using iterator = std::map<usize, T>::iterator;
+    using const_iterator = std::map<usize, T>::const_iterator;
 
     explicit VectorMap() = default;
 
     VectorMap(const std::initializer_list<T> init) {
-        map_.reserve(init.size());
         for (const T& item : init) {
             add(item);
         }
@@ -38,11 +37,16 @@ public:
         return map_.contains(idx);
     }
 
-    bool remove(usize idx) {
-        return map_.erase(idx);
+    GET bool empty() const noexcept {
+        return map_.empty();
     }
 
-    TEMPLATE_GET_TWICE((T& operator[](const usize idx)), ({ return map_.at(idx); }))
+    bool remove(const usize idx) {
+        return map_.erase(idx) > 0;
+    }
+
+    GET T& operator[](const usize idx) { return map_.at(idx); }
+    GET const T& operator[](const usize idx) const { return map_.at(idx); }
 
     iterator begin() noexcept { return map_.begin(); }
     iterator end() noexcept { return map_.end(); }
