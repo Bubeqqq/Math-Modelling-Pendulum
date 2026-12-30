@@ -8,7 +8,6 @@ module;
 
 #include <imgui.h>
 
-#include "model/simulation_params.hpp"
 #include "utils/macros.hpp"
 
 export module gui.view_layout;
@@ -16,38 +15,43 @@ export module gui.view_layout;
 import model.line;
 import model.point;
 import model.vec2;
-import model.presets;
+import model.structs;
 import service.pendulum_vm;
 import utils.ints;
 import utils.pin;
 import utils.vector_map;
 import gui.camera;
 
+static constexpr float SIDEBAR_WIDTH = 300.0f;
+
+// TODO: local grand refactor required!!!
+
 export class AppViewLayout final : public PinObject {
-    static constexpr double DEFAULT_D = 0.4;
-    static constexpr double DEFAULT_G = 981.0;
-    static constexpr double DEFAULT_POINT_RADIUS = 6.0;
-    static constexpr double DEFAULT_LINE_WIDTH = 1.0;
-
-    static constexpr float SIDEBAR_WIDTH = 300.0f;
-
     PendulumViewModel& view_model_;
     Camera& camera_;
 
-    // Simulation params
-    double damping_ = DEFAULT_D;
-    double gravity_ = DEFAULT_G;
-    double point_radius_ = DEFAULT_POINT_RADIUS;
-    double line_width_ = DEFAULT_LINE_WIDTH;
+    const std::vector<SimulationPreset>& presets_;
+    const EditorParams& editor_params_default_;
+    const SimulationParams& sim_params_default_;
 
-    // Edition params
-    bool new_point_fixed_ = false;
-    bool auto_connect_ = true;
-    double new_point_mass_ = 1.0;
+    EditorParams edt_params_{};
+    SimulationParams sim_params_{};
 
 public:
-    explicit AppViewLayout(PendulumViewModel& view_model, Camera& camera)
-        : view_model_(view_model), camera_(camera) {}
+    explicit AppViewLayout(
+        PendulumViewModel& view_model,
+        Camera& camera,
+        const std::vector<SimulationPreset>& presets,
+        const EditorParams& edt_params_default,
+        const SimulationParams& sim_params_default
+    )
+        : view_model_(view_model)
+        , camera_(camera)
+        , presets_(presets)
+        , editor_params_default_(edt_params_default)
+        , sim_params_default_(sim_params_default)
+        , edt_params_(edt_params_default)
+        , sim_params_(sim_params_default) {}
 
     void show_window() {
         const double dt = std::min(static_cast<double>(ImGui::GetIO().DeltaTime), 0.05);
@@ -80,12 +84,6 @@ public:
     }
 
 private:
-    void apply_simulator_params() {
-        const SimulatorParams params{.damping = damping_, .gravity = gravity_, .point_radius = point_radius_, .line_width = line_width_};
-
-        view_model_.set_params(params);
-    }
-
     void render_sidebar() {
         ImGui::PushStyleColor(ImGuiCol_ChildBg, IM_COL32(28, 30, 36, 255));
         ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 6.0f);
@@ -111,9 +109,9 @@ private:
 
     void render_preset_menu() {
         if (ImGui::BeginCombo("##Presets", "Load preset...")) {
-            for (const auto& preset : presets::ALL) {
-                if (ImGui::Selectable(preset.name.data())) {
-                    view_model_.set_frame(preset.create());
+            for (const SimulationPreset& preset : presets_) {
+                if (ImGui::Selectable(preset.name.c_str())) {
+                    view_model_.replace_frame(preset.frame);
                 }
             }
             ImGui::EndCombo();
@@ -124,9 +122,6 @@ private:
         ImGui::TextDisabled("Point list");
         ImGui::Separator();
         ImGui::Spacing();
-
-        const auto& points = view_model_.points();
-        const usize selected_idx = view_model_.point_grab_idx();
 
         constexpr ImGuiTableFlags table_flags =
             ImGuiTableFlags_RowBg |
@@ -142,10 +137,13 @@ private:
             ImGui::TableSetupColumn("Type", ImGuiTableColumnFlags_WidthFixed, 46.0f);
             ImGui::TableHeadersRow();
 
+            const auto& points = view_model_.points();
+            const usize selected_idx = view_model_.point_grab_idx();
+
             for (const usize p_idx : points | std::views::keys) {
                 const Point& point = points[p_idx];
                 const Vec2 pos = point.position();
-                const bool is_selected = (p_idx == selected_idx);
+                const bool is_selected = p_idx == selected_idx;
                 const bool is_fixed = (point.inverse_mass() == 0.0);
 
                 ImGui::TableNextRow();
@@ -232,28 +230,28 @@ private:
 
         ImGui::TextUnformatted("Air ressistance");
         changed |= ImGui::DragScalar(
-            "##D", ImGuiDataType_Double, &damping_,
+            "##D", ImGuiDataType_Double, &sim_params_.damping,
             0.01f, &min_d, &max_d, "%.3f", ImGuiSliderFlags_AlwaysClamp
         );
 
         ImGui::Spacing();
         ImGui::TextUnformatted("Gravity");
         changed |= ImGui::DragScalar(
-            "##G", ImGuiDataType_Double, &gravity_,
+            "##G", ImGuiDataType_Double, &sim_params_.gravity,
             5.0f, &min_g, &max_g, "%.1f", ImGuiSliderFlags_AlwaysClamp
         );
 
         ImGui::Spacing();
         ImGui::TextUnformatted("Point radius");
         changed |= ImGui::DragScalar(
-            "##POINT_RADIUS", ImGuiDataType_Double, &point_radius_,
+            "##POINT_RADIUS", ImGuiDataType_Double, &sim_params_.point_radius,
             0.1f, &min_radius, &max_radius, "%.1f px", ImGuiSliderFlags_AlwaysClamp
         );
 
         ImGui::Spacing();
         ImGui::TextUnformatted("Line width");
         changed |= ImGui::DragScalar(
-            "##LINE_WIDTH", ImGuiDataType_Double, &line_width_,
+            "##LINE_WIDTH", ImGuiDataType_Double, &sim_params_.line_width,
             0.1f, &min_line_w, &max_line_w, "%.1f px", ImGuiSliderFlags_AlwaysClamp
         );
 
@@ -261,15 +259,12 @@ private:
         ImGui::Spacing();
 
         if (ImGui::Button("Reset params", ImVec2(-1.0f, 0.0f))) {
-            damping_ = DEFAULT_D;
-            gravity_ = DEFAULT_G;
-            point_radius_ = DEFAULT_POINT_RADIUS;
-            line_width_ = DEFAULT_LINE_WIDTH;
+            sim_params_ = sim_params_default_;
             changed = true;
         }
 
         if (changed) {
-            apply_simulator_params();
+            view_model_.replace_params(sim_params_);
         }
     }
 
@@ -281,15 +276,15 @@ private:
         const bool enabled = view_model_.enabled();
         ImGui::BeginDisabled(enabled);
 
-        ImGui::Checkbox("New static point", &new_point_fixed_);
-        ImGui::Checkbox("Connect new point with previous", &auto_connect_);
+        ImGui::Checkbox("New static point", &edt_params_.new_point_fixed);
+        ImGui::Checkbox("Connect new point with previous", &edt_params_.auto_connect);
 
-        if (!new_point_fixed_) {
+        if (!edt_params_.new_point_fixed) {
             constexpr double min_mass = 0.1, max_mass = 100.0;
             ImGui::PushItemWidth(-1.0f);
             ImGui::TextUnformatted("New point weigth");
             ImGui::DragScalar(
-                "##NewPointMass", ImGuiDataType_Double, &new_point_mass_,
+                "##NewPointMass", ImGuiDataType_Double, &edt_params_.new_point_mass,
                 0.05f, &min_mass, &max_mass, "%.2f", ImGuiSliderFlags_AlwaysClamp
             );
             ImGui::PopItemWidth();
@@ -337,8 +332,10 @@ private:
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
         ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 6.0f);
 
-        if (ImGui::BeginChild("##CanvasPanel", ImVec2(0.0f, 0.0f), true,
-                              ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
+        if (ImGui::BeginChild(
+            "##CanvasPanel", ImVec2(0.0f, 0.0f), true,
+            ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)
+        ) {
             const ImVec2 canvas_p0 = ImGui::GetCursorScreenPos();
             ImVec2 canvas_sz = ImGui::GetContentRegionAvail();
             canvas_sz.x = std::max(canvas_sz.x, 50.0f);
@@ -413,10 +410,10 @@ private:
         // Edition
         if (is_hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Right)) {
             const usize prev_idx = view_model_.point_grab_idx();
-            const double inv_mass = new_point_fixed_ ? 0.0 : (1.0 / std::max(new_point_mass_, 0.001));
+            const double inv_mass = edt_params_.new_point_fixed ? 0.0 : 1.0 / std::max(edt_params_.new_point_mass, 0.001);
             const usize new_idx = view_model_.add_point(mouse_world, inv_mass);
 
-            if (auto_connect_ && prev_idx != NO_GRAB_IDX && view_model_.contains_point(prev_idx)) {
+            if (edt_params_.auto_connect && prev_idx != NO_GRAB_IDX && view_model_.contains_point(prev_idx)) {
                 if (!has_line_between(prev_idx, new_idx)) {
                     view_model_.add_line(prev_idx, new_idx);
                 }
@@ -469,8 +466,8 @@ private:
         const auto& points = view_model_.points();
         const auto& lines = view_model_.lines();
 
-        const float thickness = std::max(1.0f, static_cast<float>(line_width_));
-        const float radius = std::max(2.0f, static_cast<float>(point_radius_));
+        const float thickness = std::max(1.0f, static_cast<float>(sim_params_.line_width));
+        const float radius = std::max(2.0f, static_cast<float>(sim_params_.point_radius));
 
         // 1. Lines
         for (const usize l_idx : lines | std::views::keys) {
@@ -533,7 +530,7 @@ private:
     }
 
     GET std::optional<usize> find_point_at(const Vec2 world_pos) const {
-        const double hit_radius = std::max(point_radius_ + 5.0, 10.0);
+        const double hit_radius = std::max(sim_params_.point_radius + 5.0, 10.0);
         const double hit_radius_sq = hit_radius * hit_radius;
 
         std::optional<usize> closest;
@@ -552,7 +549,7 @@ private:
     }
 
     GET std::optional<usize> find_line_at(const Vec2 world_pos) const {
-        const double hit_dist = std::max(line_width_ * 0.5 + 5.0, 6.0);
+        const double hit_dist = std::max(sim_params_.line_width * 0.5 + 5.0, 6.0);
 
         std::optional<usize> closest;
         double best_dist = hit_dist;
@@ -574,7 +571,7 @@ private:
         return closest;
     }
 
-    bool has_line_between(const usize p1_idx, const usize p2_idx) const {
+    GET bool has_line_between(const usize p1_idx, const usize p2_idx) const {
         if (p1_idx == p2_idx) {
             return true;
         }

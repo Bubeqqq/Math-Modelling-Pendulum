@@ -1,16 +1,18 @@
 module;
 
-
 #include <imgui.h>
 #include <algorithm>
+
+#include "utils/macros.hpp"
 
 export module gui.camera;
 
 import utils.process;
 import model.vec2;
 
-export class Camera{
+// TODO: refactor required: logic to model
 
+export class Camera{
     Vec2 offset = Vec2::zero();
     float screen_scale = 1.0f;
 
@@ -21,14 +23,14 @@ export class Camera{
 public:
     explicit Camera() = default;
 
-    [[nodiscard]] static ImVec2 to_screen(const ImVec2 origin, const Vec2 world) {
-        return ImVec2(
+    GET static ImVec2 to_screen(const ImVec2 origin, const Vec2 world) {
+        return {
             origin.x + static_cast<float>(world.x),
             origin.y + static_cast<float>(world.y)
-        );
+        };
     }
 
-    [[nodiscard]] Vec2 to_world(const ImVec2 origin, const ImVec2 screen) const {
+    GET Vec2 to_world(const ImVec2 origin, const ImVec2 screen) const {
         return Vec2(
             (static_cast<double>(screen.x - origin.x) - offset.x) / static_cast<double>(screen_scale),
             (static_cast<double>(screen.y - origin.y) - offset.y) / static_cast<double>(screen_scale)
@@ -36,8 +38,8 @@ public:
     }
 
     void translate_vertices(ImDrawList* draw_list, const int vtx_start, const ImVec2 canvas_p0) const {
-        const float off_x = static_cast<float>(offset.x);
-        const float off_y = static_cast<float>(offset.y);
+        const auto off_x = static_cast<float>(offset.x);
+        const auto off_y = static_cast<float>(offset.y);
 
         for (int i = vtx_start; i < draw_list->VtxBuffer.Size; i++) {
             ImVec2& pos = draw_list->VtxBuffer[i].pos;
@@ -59,7 +61,7 @@ public:
         offset.y = mouse_y - (mouse_y - offset.y) * scale_ratio;
     }
 
-    void move(Vec2 move){
+    void move(const Vec2 move){
         offset += move;
     }
 };

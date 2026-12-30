@@ -1,6 +1,5 @@
 module;
 
-#include "model/simulation_params.hpp"
 #include <cmath>
 #include <optional>
 #include <ranges>
@@ -11,6 +10,7 @@ export module service.simulator_impl;
 import model.frame;
 import model.line;
 import model.point;
+import model.structs;
 import model.vec2;
 import service.simulator;
 import utils.epsilon;
@@ -23,11 +23,15 @@ constexpr double ALPHA = 0.3;
 constexpr usize K_ITERATIONS = 4;
 
 export class SimulatorImpl final : public Simulator {
-
-SimulatorParams simulationParams;
+    SimulationParams params_{};
 
 public:
-    explicit SimulatorImpl() = default;
+    explicit SimulatorImpl(const SimulationParams& sim_params_default)
+        : params_(sim_params_default) {}
+
+    void set_params(const SimulationParams& params) override {
+        params_ = params;
+    }
 
     void update(
         const double dt,
@@ -56,14 +60,10 @@ public:
             last_frame = std::move(frame_copy);
         }
     }
-
-    void set_params(const SimulatorParams params) override {
-        simulationParams = params;
-    }
     
 private:
     void update_gravitation(const double dt, Frame& frame, const Frame& last_frame) {
-        const double air_resistance = std::exp(-simulationParams.damping * dt);
+        const double air_resistance = std::exp(-params_.damping * dt);
 
         for (const usize p_idx : frame.points() | std::views::keys) {
             if (!last_frame.contains_point(p_idx)) continue;
@@ -78,7 +78,7 @@ private:
                 d *= MAX_MOVEMENT / L;
             }
 
-            point.add_position(d + simulationParams.gravity * dt * dt * Vec2::down());
+            point.add_position(d + params_.gravity * dt * dt * Vec2::down());
         }
     }
 
@@ -135,7 +135,7 @@ private:
                 const Vec2 d = p2.position() - p1.position();
                 const double L = std::sqrt(d.dot(d));
 
-                if (const double R = 2 * simulationParams.point_radius; L < R) {
+                if (const double R = 2 * params_.point_radius; L < R) {
                     const double change = R - L;
 
                     Vec2 n = Vec2::right();
@@ -151,7 +151,7 @@ private:
     }
 
     void check_point_line_collisions(Frame& frame) {
-        const double R = 0.5 * simulationParams.line_width + simulationParams.point_radius;
+        const double R = 0.5 * params_.line_width + params_.point_radius;
         const double R_sq = R * R;
 
         for (Point& point: frame.points() | std::views::values) {
