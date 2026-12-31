@@ -11,7 +11,7 @@ import utils.epsilon;
 
 export class Point final {
     PROPERTY(Vec2, position)
-    GET_SET_PROPERTY(Vec2, velocity)
+    PROPERTY(Vec2, previous_position)
     PROPERTY(double, mass)
     GET_SET_PROPERTY(bool, fixed)
 
@@ -20,7 +20,7 @@ public:
 
     explicit Point(const Vec2 position, const double mass, const bool fixed)
         : position_(position)
-        , velocity_(Vec2::zero())
+        , previous_position_(position)
         , mass_(std::max(mass, EPSILON))
         , fixed_(fixed) {}
 
@@ -34,7 +34,19 @@ public:
 
     void set_position(const Vec2 position) {
         position_ = position;
-        velocity_ = Vec2::zero();
+        previous_position_ = position;
+    }
+
+    void remember_position() {
+        previous_position_ = position_;
+    }
+
+    GET Vec2 last_shift() const {
+        return position_ - previous_position_;
+    }
+
+    void set_last_shift(const Vec2 shift) {
+        previous_position_ = position_ - shift;
     }
 
     void add_position(const Vec2 delta_position) {
@@ -43,13 +55,5 @@ public:
 
     void subtract_position(const Vec2 delta_position) {
         position_ -= delta_position;
-    }
-
-    void add_velocity(const Vec2 delta_velocity) {
-        velocity_ += delta_velocity;
-    }
-
-    void subtract_velocity(const Vec2 delta_velocity) {
-        velocity_ -= delta_velocity;
     }
 };

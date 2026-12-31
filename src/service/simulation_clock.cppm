@@ -8,18 +8,18 @@ module;
 
 export module service.simulation_clock;
 
-import model.stepping.time_params;
+import model.dynamics.time_params;
 import utils.ints;
 
 using Clock = std::chrono::steady_clock;
 
+constexpr double TICKS_PER_SECOND = 480.0;
 constexpr double MAX_FRAME_TIME = 0.1;
 constexpr double TICK_ROUNDING_TOLERANCE = 1.0e-6;
 constexpr double SPEED_MEASUREMENT_WINDOW = 0.5;
 constexpr auto MAX_SIMULATION_TIME_PER_FRAME = std::chrono::milliseconds(12);
 
-// Turns the time of a rendered frame into a whole number of fixed physics ticks. When the ticks take
-// longer than the frame budget, the rest of that frame's simulated time is dropped and the simulation slows down.
+
 export class SimulationClock final {
     double unsimulated_time_ = 0.0;
     double measured_real_time_ = 0.0;
@@ -42,7 +42,7 @@ public:
     }
 
     void advance(const double frame_dt, const TimeParams& time, const std::function<void(double tick_dt)>& tick) {
-        const double tick_dt = 1.0 / time.ticks_per_second;
+        const double tick_dt = 1.0 / TICKS_PER_SECOND;
         unsimulated_time_ += std::min(frame_dt, MAX_FRAME_TIME) * time.speed;
 
         const auto due_ticks = static_cast<usize>(unsimulated_time_ / tick_dt + TICK_ROUNDING_TOLERANCE);

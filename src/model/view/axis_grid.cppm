@@ -11,7 +11,6 @@ export module model.view.axis_grid;
 
 constexpr std::array STEP_MANTISSAS{1.0, 2.0, 5.0};
 
-// Grid steps follow the 1–2–5 sequence; every major line is 5 minor lines apart (2 when the minor step is a 5).
 export struct GridSteps final {
     double minor;
     double major;

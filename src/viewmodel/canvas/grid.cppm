@@ -25,7 +25,7 @@ export struct AxisTick final {
     std::string label;
 };
 
-// Vertical lines and x ticks hold screen x, horizontal lines and y ticks screen y.
+
 export struct GridLayout final {
     std::vector<GridLine> vertical{};
     std::vector<GridLine> horizontal{};
@@ -56,7 +56,6 @@ public:
             layout.horizontal.push_back({viewport_.to_screen(Vec2(0.0, y)).y, steps.is_major(y)});
         }
 
-        // The origin has a single "0" label of its own.
         for (const double x : axis_grid::lines(visible.min().x, visible.max().x, steps.major)) {
             if (std::abs(x) < steps.minor * 0.5) continue;
             layout.x_ticks.push_back({viewport_.to_screen(Vec2(x, 0.0)).x, std::format("{:.{}f}", x, decimals)});

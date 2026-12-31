@@ -35,7 +35,6 @@ public:
         return map_.erase(idx) > 0;
     }
 
-    // Brings back the items of an earlier copy without ever handing out an id twice.
     void restore(const VectorMap& snapshot) {
         map_ = snapshot.map_;
         next_ = std::max(next_, snapshot.next_);

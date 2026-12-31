@@ -39,7 +39,6 @@ export namespace dialog {
         ImGui::PopStyleColor();
 
         if (open) {
-            // ImGui fades the dim in at a fixed rate; adding the same step again doubles it.
             ImGuiContext& context = *ImGui::GetCurrentContext();
             context.DimBgRatio = std::min(context.DimBgRatio + ImGui::GetIO().DeltaTime * 6.0f, 1.0f);
             ImGui::Spacing();

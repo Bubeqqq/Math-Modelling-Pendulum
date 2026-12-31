@@ -18,8 +18,7 @@ export struct CameraSettings final {
     double home_margin;
 };
 
-// Screen space: pixels, Y down, origin in the top-left corner of the viewport.
-// World space: meters, Y up.
+
 export class Camera final {
     const CameraSettings settings_;
     Vec2 offset_ = Vec2::zero();

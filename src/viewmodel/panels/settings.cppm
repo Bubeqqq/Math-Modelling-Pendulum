@@ -5,7 +5,7 @@ module;
 export module viewmodel.panels.settings;
 
 import model.dynamics.simulation_params;
-import model.stepping.time_params;
+import model.dynamics.time_params;
 import service.settings;
 import utils.pin;
 

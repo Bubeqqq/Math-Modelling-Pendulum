@@ -5,7 +5,7 @@ module;
 export module service.settings;
 
 import model.dynamics.simulation_params;
-import model.stepping.time_params;
+import model.dynamics.time_params;
 import utils.pin;
 
 export class SimulationSettings final : public PinObject {
