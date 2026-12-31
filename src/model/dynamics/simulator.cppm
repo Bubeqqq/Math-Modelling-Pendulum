@@ -1,7 +1,7 @@
 module;
 
+#include <algorithm>
 #include <cmath>
-#include <iterator>
 #include <optional>
 #include <ranges>
 #include <vector>
@@ -40,29 +40,61 @@ static void move_points(Scene& scene, const SimulationParams& params, const doub
 }
 
 
+struct Body final {
+    usize idx;
+    Point& point;
+    double w;
+};
+
+static Body body(Scene& scene, const usize p_idx) {
+    Point& point = scene.point(p_idx);
+    return {p_idx, point, point.inverse_mass()};
+}
+
+static std::vector<Body> bodies(Scene& scene) {
+    std::vector<Body> result;
+    for (auto& [p_idx, point] : scene.mutable_points()) {
+        result.push_back({p_idx, point, point.inverse_mass()});
+    }
+    return result;
+}
+
+struct RodEnds final {
+    const Rod& rod;
+    Body p1;
+    Body p2;
+};
+
+static std::vector<RodEnds> rod_ends(Scene& scene) {
+    std::vector<RodEnds> result;
+    for (const Rod& rod : scene.rods() | std::views::values) {
+        result.push_back({rod, body(scene, rod.p1_idx()), body(scene, rod.p2_idx())});
+    }
+    return result;
+}
+
+
 static void change_distance(
-    Point& p1,
-    Point& p2,
+    const Body& p1,
+    const Body& p2,
     const Vec2 direction,
     const double distance,
     const double target_distance
 ) {
-    const double w1 = p1.inverse_mass();
-    const double w2 = p2.inverse_mass();
-    const double w_sum = w1 + w2;
+    const double w_sum = p1.w + p2.w;
 
     if (w_sum == 0.0) return;
 
     // Positive: pull together. Negative: push apart.
     const double error = distance - target_distance;
 
-    p1.add_position(direction * error * w1 / w_sum);
-    p2.subtract_position(direction * error * w2 / w_sum);
+    p1.point.add_position(direction * error * p1.w / w_sum);
+    p2.point.subtract_position(direction * error * p2.w / w_sum);
 }
 
 
-static void restore_rod_length(Point& p1, Point& p2, const double target_length) {
-    const Vec2 p1_to_p2 = p2.position() - p1.position();
+static void restore_rod_length(const Body& p1, const Body& p2, const double target_length) {
+    const Vec2 p1_to_p2 = p2.point.position() - p1.point.position();
     const double distance = p1_to_p2.length();
 
     if (distance < EPSILON) return;
@@ -70,18 +102,22 @@ static void restore_rod_length(Point& p1, Point& p2, const double target_length)
     change_distance(p1, p2, p1_to_p2 / distance, distance, target_length);
 }
 
-static void restore_rod_lengths(Scene& scene) {
-    for (const Rod& rod : scene.rods() | std::views::values) {
-        restore_rod_length(scene.point(rod.p1_idx()), scene.point(rod.p2_idx()), rod.target_length());
+static void restore_rod_lengths(const std::vector<RodEnds>& rods) {
+    for (const RodEnds& ends : rods) {
+        restore_rod_length(ends.p1, ends.p2, ends.rod.target_length());
     }
 }
 
 
-static void resolve_point_collision(Point& p1, Point& p2) {
-    if (p1.inverse_mass() + p2.inverse_mass() == 0.0) return;
+static void resolve_point_collision(const Body& p1, const Body& p2) {
+    if (p1.w + p2.w == 0.0) return;
 
     const double min_distance = 2.0 * Point::RADIUS;
-    const Vec2 p1_to_p2 = p2.position() - p1.position();
+    const Vec2 p1_to_p2 = p2.point.position() - p1.point.position();
+
+    const double reach = min_distance + EPSILON;
+    if (p1_to_p2.dot(p1_to_p2) >= reach * reach) return;
+
     const double distance = p1_to_p2.length();
 
     if (distance < min_distance) {
@@ -90,11 +126,10 @@ static void resolve_point_collision(Point& p1, Point& p2) {
     }
 }
 
-static void resolve_point_collisions(Scene& scene) {
-    auto points = scene.mutable_points();
-    for (auto it1 = points.begin(); it1 != points.end(); ++it1) {
-        for (auto it2 = std::next(it1); it2 != points.end(); ++it2) {
-            resolve_point_collision(it1->second, it2->second);
+static void resolve_point_collisions(const std::vector<Body>& bodies) {
+    for (usize i = 0; i < bodies.size(); i++) {
+        for (usize j = i + 1; j < bodies.size(); j++) {
+            resolve_point_collision(bodies[i], bodies[j]);
         }
     }
 }
@@ -113,41 +148,49 @@ static Vec2 collision_normal(const Vec2 offset, const Vec2 segment) {
 
 
 static void push_point_and_rod_apart(
-    Point& point,
-    Point& p1,
-    Point& p2,
+    const Body& point,
+    const Body& p1,
+    const Body& p2,
     const double t,
     const Vec2 normal,
     const double penetration
 ) {
-    const double w = point.inverse_mass();
-    const double w1 = p1.inverse_mass();
-    const double w2 = p2.inverse_mass();
-
     const double p1_share = 1.0 - t;
     const double p2_share = t;
 
-    const double weight_sum = w + p1_share * p1_share * w1 + p2_share * p2_share * w2;
+    const double weight_sum = point.w + p1_share * p1_share * p1.w + p2_share * p2_share * p2.w;
     if (weight_sum <= EPSILON_SQ) return;
 
     const double lambda = penetration / weight_sum;
 
-    point.add_position(w * lambda * normal);
-    p1.subtract_position(p1_share * w1 * lambda * normal);
-    p2.subtract_position(p2_share * w2 * lambda * normal);
+    point.point.add_position(point.w * lambda * normal);
+    p1.point.subtract_position(p1_share * p1.w * lambda * normal);
+    p2.point.subtract_position(p2_share * p2.w * lambda * normal);
 }
 
-static void resolve_point_rod_collision(Point& point, Point& p1, Point& p2) {
-    if (point.inverse_mass() == 0.0 && p1.inverse_mass() == 0.0 && p2.inverse_mass() == 0.0) return;
+static bool outside_box(const Vec2 point, const Vec2 a, const Vec2 b, const double reach) {
+    return point.x < std::min(a.x, b.x) - reach
+        || point.x > std::max(a.x, b.x) + reach
+        || point.y < std::min(a.y, b.y) - reach
+        || point.y > std::max(a.y, b.y) + reach;
+}
 
-    const Vec2 segment = p2.position() - p1.position();
-    if (segment.dot(segment) < EPSILON_SQ) return;
-
-    const double t = geometry::closest_point_parameter(point.position(), p1.position(), p2.position());
-    const Vec2 closest_point = p1.position() + t * segment;
-    const Vec2 offset = point.position() - closest_point;
+static void resolve_point_rod_collision(const Body& point, const Body& p1, const Body& p2) {
+    if (point.w == 0.0 && p1.w == 0.0 && p2.w == 0.0) return;
 
     const double min_distance = 0.5 * Rod::WIDTH + Point::RADIUS;
+    const Vec2 position = point.point.position();
+    const Vec2 start = p1.point.position();
+    const Vec2 end = p2.point.position();
+
+    if (outside_box(position, start, end, min_distance + EPSILON)) return;
+
+    const Vec2 segment = end - start;
+    if (segment.dot(segment) < EPSILON_SQ) return;
+
+    const double t = geometry::closest_point_parameter(position, start, end);
+    const Vec2 closest_point = start + t * segment;
+    const Vec2 offset = position - closest_point;
 
     if (offset.dot(offset) < min_distance * min_distance) {
         const double penetration = min_distance - offset.length();
@@ -155,24 +198,10 @@ static void resolve_point_rod_collision(Point& point, Point& p1, Point& p2) {
     }
 }
 
-struct RodEnds final {
-    const Rod& rod;
-    Point& p1;
-    Point& p2;
-};
-
-static std::vector<RodEnds> rod_ends(Scene& scene) {
-    std::vector<RodEnds> ends;
-    for (const Rod& rod : scene.rods() | std::views::values) {
-        ends.push_back({rod, scene.point(rod.p1_idx()), scene.point(rod.p2_idx())});
-    }
-    return ends;
-}
-
-static void resolve_point_rod_collisions(Scene& scene, const std::vector<RodEnds>& rods) {
-    for (auto& [p_idx, point] : scene.mutable_points()) {
+static void resolve_point_rod_collisions(const std::vector<Body>& bodies, const std::vector<RodEnds>& rods) {
+    for (const Body& point : bodies) {
         for (const RodEnds& ends : rods) {
-            if (ends.rod.contains(p_idx)) continue;
+            if (ends.rod.contains(point.idx)) continue;
 
             resolve_point_rod_collision(point, ends.p1, ends.p2);
         }
@@ -186,11 +215,12 @@ export namespace simulator {
         move_points(scene, params, dt);
         external_pull::after_move(scene, pull, dt);
 
+        const std::vector<Body> points = bodies(scene);
         const std::vector<RodEnds> rods = rod_ends(scene);
         for (usize i = 0; i < CONSTRAINT_ITERATIONS; i++) {
-            restore_rod_lengths(scene);
-            resolve_point_collisions(scene);
-            resolve_point_rod_collisions(scene, rods);
+            restore_rod_lengths(rods);
+            resolve_point_collisions(points);
+            resolve_point_rod_collisions(points, rods);
         }
     }
 
