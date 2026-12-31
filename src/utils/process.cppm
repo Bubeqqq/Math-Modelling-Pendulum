@@ -33,14 +33,4 @@ namespace process {
         }
     }
 
-    export void assert_not(
-        const bool statement,
-        const char* err_msg,
-        const std::source_location loc = std::source_location::current()
-    ) {
-        if (statement) {
-            panic(err_msg, loc);
-        }
-    }
-
 }

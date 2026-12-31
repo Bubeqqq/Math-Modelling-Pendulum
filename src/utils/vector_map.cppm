@@ -1,6 +1,6 @@
 module;
 
-#include <initializer_list>
+#include <algorithm>
 #include <map>
 #include <utility>
 
@@ -21,12 +21,6 @@ public:
 
     explicit VectorMap() = default;
 
-    VectorMap(const std::initializer_list<T> init) {
-        for (const T& item : init) {
-            add(item);
-        }
-    }
-
     usize add(T value) {
         const usize idx = next_++;
         map_.emplace(idx, std::move(value));
@@ -37,12 +31,14 @@ public:
         return map_.contains(idx);
     }
 
-    GET bool empty() const noexcept {
-        return map_.empty();
-    }
-
     bool remove(const usize idx) {
         return map_.erase(idx) > 0;
+    }
+
+    // Brings back the items of an earlier copy without ever handing out an id twice.
+    void restore(const VectorMap& snapshot) {
+        map_ = snapshot.map_;
+        next_ = std::max(next_, snapshot.next_);
     }
 
     GET T& operator[](const usize idx) { return map_.at(idx); }
@@ -53,7 +49,4 @@ public:
 
     GET const_iterator begin() const noexcept { return map_.begin(); }
     GET const_iterator end() const noexcept { return map_.end(); }
-
-    GET const_iterator cbegin() const noexcept { return map_.cbegin(); }
-    GET const_iterator cend() const noexcept { return map_.cend(); }
 };
