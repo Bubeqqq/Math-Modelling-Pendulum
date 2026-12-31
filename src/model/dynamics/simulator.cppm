@@ -18,7 +18,6 @@ import utils.ints;
 
 constexpr usize CONSTRAINT_ITERATIONS = 4;
 
-// ---------- Motion ----------
 
 static void move_point(Point& point, const double air_resistance, const Vec2 gravity_shift) {
     const Vec2 inertia_shift = point.last_shift() * air_resistance;
@@ -38,10 +37,7 @@ static void move_points(Scene& scene, const SimulationParams& params, const doub
     }
 }
 
-// ---------- Shared helpers ----------
 
-// Moves both points along `direction` (unit vector from p1 to p2) so that their
-// distance becomes `target_distance`. The lighter point moves more.
 static void change_distance(
     Point& p1,
     Point& p2,
@@ -62,7 +58,6 @@ static void change_distance(
     p2.subtract_position(direction * error * w2 / w_sum);
 }
 
-// ---------- Constraint: rod length ----------
 
 static void restore_rod_length(Point& p1, Point& p2, const double target_length) {
     const Vec2 p1_to_p2 = p2.position() - p1.position();
@@ -79,7 +74,6 @@ static void restore_rod_lengths(Scene& scene) {
     }
 }
 
-// ---------- Constraint: point vs point ----------
 
 static void resolve_point_collision(Point& p1, Point& p2) {
     const double min_distance = 2.0 * Point::RADIUS;
@@ -87,7 +81,6 @@ static void resolve_point_collision(Point& p1, Point& p2) {
     const double distance = p1_to_p2.length();
 
     if (distance < min_distance) {
-        // Coincident points have no direction between them, so pick an arbitrary one.
         const Vec2 direction = distance > EPSILON ? p1_to_p2 / distance : Vec2::right();
         change_distance(p1, p2, direction, distance, min_distance);
     }
@@ -103,14 +96,11 @@ static void resolve_point_collisions(Scene& scene) {
     }
 }
 
-// ---------- Constraint: point vs rod ----------
 
-// Unit vector pointing from the rod towards the point.
 static Vec2 collision_normal(const Vec2 offset, const Vec2 segment) {
     const double distance = offset.length();
 
     if (distance < EPSILON) {
-        // The point lies on the rod, so use the segment's perpendicular.
         const double segment_length = segment.length();
         return Vec2(-segment.y / segment_length, segment.x / segment_length);
     }
@@ -118,8 +108,7 @@ static Vec2 collision_normal(const Vec2 offset, const Vec2 segment) {
     return offset / distance;
 }
 
-// Splits the correction by inverse mass and, for the rod's endpoints,
-// by how close the contact (t) is to each of them.
+
 static void push_point_and_rod_apart(
     Point& point,
     Point& p1,

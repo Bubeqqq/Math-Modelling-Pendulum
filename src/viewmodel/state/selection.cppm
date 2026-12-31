@@ -11,8 +11,7 @@ import service.session;
 import utils.ints;
 import utils.pin;
 
-// Elements are remembered together with the scene version, so a selection never jumps
-// to an element of another scene that happens to have the same id.
+
 export class SelectionState final : public PinObject {
     struct Tracked final {
         ElementRef element;

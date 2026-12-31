@@ -24,9 +24,6 @@ static Point* pulled_point(Scene& scene, const std::optional<Pull>& pull) {
 }
 
 export namespace external_pull {
-
-    // A critically damped spring integrated implicitly. Moving the point straight to the target
-    // turns the rods' resistance into velocity and launches the point when it is released.
     void before_move(Scene& scene, const std::optional<Pull>& pull, const double dt) {
         Point* point = pulled_point(scene, pull);
         if (!point || point->inverse_mass() == 0) return;

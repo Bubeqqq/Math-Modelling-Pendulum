@@ -19,8 +19,7 @@ constexpr double TICK_ROUNDING_TOLERANCE = 1.0e-6;
 constexpr double SPEED_MEASUREMENT_WINDOW = 0.5;
 constexpr auto MAX_SIMULATION_TIME_PER_FRAME = std::chrono::milliseconds(12);
 
-// Turns the time of a rendered frame into a whole number of fixed physics ticks. When the ticks take
-// longer than the frame budget, the rest of that frame's simulated time is dropped and the simulation slows down.
+
 export class SimulationClock final {
     double unsimulated_time_ = 0.0;
     double measured_real_time_ = 0.0;

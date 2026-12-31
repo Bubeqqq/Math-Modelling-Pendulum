@@ -19,7 +19,6 @@ export class Rod final {
 
 public:
     static constexpr double WIDTH = 0.03;
-    // Two points closer than a diameter would collide, so a rod that holds them apart is never shorter.
     static constexpr double MIN_LENGTH = 2.0 * Point::RADIUS + EPSILON;
 
     explicit Rod(

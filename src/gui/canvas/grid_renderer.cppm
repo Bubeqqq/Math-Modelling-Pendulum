@@ -69,7 +69,7 @@ private:
         }
     }
 
-    // Axis labels stick to the canvas edge when the axis itself is out of view.
+
     void draw_axes(const GridLayout& layout) {
         const float line_height = ImGui::GetTextLineHeight();
         const ImVec2 world_origin = imvec::add(origin_, imvec::from(layout.origin));

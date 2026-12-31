@@ -18,7 +18,7 @@ constexpr float OVERLAY_MARGIN = 10.0f;
 constexpr float OVERLAY_LINE_GAP = 2.0f;
 constexpr double SLOW_SPEED_RATIO = 0.95;
 
-// Texts on the canvas corners. They move away from the x axis labels when those run along the top or bottom edge.
+
 export class CanvasOverlay final : public PinObject {
     const OverlayViewModel& overlay_;
 
