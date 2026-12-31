@@ -1,0 +1,348 @@
+\documentclass[11pt,a4paper]{article}
+
+% --- PACKAGES ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage{lmodern}
+\usepackage[a4paper, margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{float}
+\usepackage{graphicx}
+
+\hypersetup{colorlinks=true, linkcolor=blue, urlcolor=blue, citecolor=blue}
+
+% --- USER FIELDS ---
+\newcommand{\StudentName}{Kamil Skop, Błażej Skorzysko}
+\newcommand{\Field}{Computer Science}
+\newcommand{\TaskNo}{1}
+\newcommand{\ReportTitle}{2D Multi-Pendulum and Rigid-Rod Physics Simulation}
+\newcommand{\Place}{Gliwice}
+\newcommand{\DateOfReport}{2026-12-31}
+\newcommand{\SourceFile}{\path{math-modelling-pendulum}}
+\newcommand{\ReportFile}{\path{Skop_Skorzysko_Simulation.pdf}}
+
+\newcommand{\chitem}[1]{\item[\(\square\)] #1}
+
+\begin{document}
+
+% --- TITLE ---
+\begin{center}
+{\Large Silesian University of Technology\\ \medskip Faculty of Applied Mathematics}\\[1.0em]
+{\large Mathematical Modelling and Computer Simulations}\\[1.6em]
+{\LARGE \bfseries Laboratory Final Project Report\\[0.5em]}
+{\Large \bfseries \ReportTitle}\\[1.2em]
+\begin{tabular}{@{}ll@{}}
+Authors: & \StudentName \\
+Degree programme: & \Field \\
+Source repository: & \SourceFile \\
+File name (PDF): & \ReportFile \\
+Place and date: & \Place, \DateOfReport \\
+\end{tabular}
+\end{center}
+\vspace{1em}
+
+% --- SECTION 1 ---
+\section{Project objective}
+The objective of this project was to design and implement an interactive 2D physics simulation of interconnected point masses and rigid rods (including simple, double, and triple pendulums, hanging ropes, nets, and rigid polygonal bodies). We used Position-Based Dynamics combined with Verlet integration in order to simplify our model.
+
+At a high level, the program takes a scene definition (point positions, masses, fixed/movable flags, and rod connections) together with simulation parameters (air resistance $\gamma$, gravitational acceleration $g$, and time speed multiplier). On every fixed-rate physics tick, it outputs updated 2D coordinates rendered on an interactive canvas where the user can inspect elements, edit parameters, load presets, and grab points with the mouse. The expected outcome is a stable, responsive, real-time simulation that preserves rod lengths, checks for collisions between elements and allow user to interact with existing scenes and new ones.
+
+% --- SECTION 2 ---
+\section{Theoretical background}
+The following mathematical model describes the discrete-time Verlet integration and positional constraint projections implemented in the \texttt{restore-verlet} branch.
+
+\subsection*{Basics}
+\begin{itemize}
+    \item $w = 0$ --- does not move
+    \item $w = \dfrac{1}{\text{mass}}$
+    \item $(x, y)$ --- where the point is
+    \item $(x_{\text{prev}}, y_{\text{prev}})$ --- where the point was
+\end{itemize}
+
+\subsection{Gravity}
+Air resistance:
+\begin{equation*}
+    d = e^{-\gamma \Delta t}
+\end{equation*}
+
+Step length:
+\begin{align*}
+    dx &= (x - x_{\text{prev}}) \cdot d \\
+    dy &= (x - y_{\text{prev}}) \cdot d \\
+    L  &= \sqrt{dx^2 + dy^2}
+\end{align*}
+
+Maximum displacement $\Delta p_{\max}$. If $L > \Delta p_{\max}$:
+\begin{align*}
+    dx &= dx \cdot \frac{\Delta p_{\max}}{L} \\
+    dy &= dy \cdot \frac{\Delta p_{\max}}{L}
+\end{align*}
+
+Position update:
+\begin{align*}
+    x_{\text{new}} &= x + dx \\
+    y_{\text{new}} &= y + dy + g \cdot \Delta t^2
+\end{align*}
+
+\subsection{Rod Constraints}
+Points may have drifted apart. For each rod:
+\begin{align*}
+    dx &= x_B - x_A \\
+    dy &= y_B - y_A \\
+    L  &= \sqrt{dx^2 + dy^2}
+\end{align*}
+where $L_0$ is the correct length, and:
+\begin{equation*}
+    \text{Error} = L - L_0
+\end{equation*}
+
+Vector of length $1$ and direction from $A$ to $B$:
+\begin{align*}
+    n_x &= \frac{dx}{L}, & n_y &= \frac{dy}{L} \\
+    u_A &= \frac{w_A}{w_A + w_B}, & u_B &= \frac{w_B}{w_A + w_B}
+\end{align*}
+
+Position correction:
+\begin{align*}
+    x_A &= x_A + u_A \cdot \text{Error} \cdot n_x, & x_B &= x_B - u_B \cdot \text{Error} \cdot n_x \\
+    y_A &= y_A + u_A \cdot \text{Error} \cdot n_y, & y_B &= y_B - u_B \cdot \text{Error} \cdot n_y
+\end{align*}
+
+\subsection{Moving to the Mouse}
+We find the grabbed point $(x, y)$, where $(m_x, m_y)$ is the cursor position and $\alpha$ is the percentage of distance covered per frame:
+\begin{align*}
+    s_x &= \alpha \cdot (m_x - x) \\
+    s_y &= \alpha \cdot (m_y - y)
+\end{align*}
+
+If $\sqrt{s_x^2 + s_y^2} > \Delta p_{\max}$, shorten as before.
+\begin{align*}
+    x &= x + s_x \\
+    y &= y + s_y
+\end{align*}
+
+\subsection{Collisions}
+We check every pair of points $A, B$ with radius $r_A, r_B$:
+\begin{align*}
+    dx &= x_B - x_A, & L &= \sqrt{dx^2 + dy^2} \\
+    dy &= y_B - y_A, & R_{\min} &= r_A + r_B
+\end{align*}
+
+Collision occurs when $L < R_{\min}$:
+\begin{align*}
+    \delta &= R_{\min} - L \\
+    u_A &= \frac{w_A}{w_A + w_B}, & u_B &= \frac{w_B}{w_A + w_B} \\
+    n_x &= \frac{dx}{L}, & n_y &= \frac{dy}{L}
+\end{align*}
+
+Position correction:
+\begin{align*}
+    x_A &= x_A - u_A \cdot \delta \cdot n_x, & y_A &= y_A - u_A \cdot \delta \cdot n_y \\
+    x_B &= x_B + u_B \cdot \delta \cdot n_x, & y_B &= y_B + u_B \cdot \delta \cdot n_y
+\end{align*}
+
+\subsection{Point--Segment Collision}
+Ball $P$ with radius $r_p$, and rod connecting $A$ and $B$ with half-thickness $r_s$:
+\begin{equation*}
+    \begin{cases}
+        u_x = x_B - x_A \\
+        u_y = y_B - y_A
+    \end{cases}
+    \qquad
+    \begin{cases}
+        v_x = x_P - x_A \\
+        v_y = y_P - y_A
+    \end{cases}
+\end{equation*}
+
+Projecting the ball perpendicularly onto the line of the rod (dot product):
+\begin{equation*}
+    t_s = \frac{v_x \cdot u_x + v_y \cdot u_y}{u_x^2 + u_y^2}
+\end{equation*}
+\begin{equation*}
+    \left.
+    \begin{aligned}
+        t_s = 0 &\Rightarrow \text{at point } A \\
+        t_s = 1 &\Rightarrow \text{at point } B \\
+        t < 0 \lor t > 1 &\Rightarrow \text{outside the rod}
+    \end{aligned}
+    \right\} \quad \text{clamp to } [0, 1]
+\end{equation*}
+
+Closest point on the segment and distance:
+\begin{equation*}
+    \begin{cases}
+        q_x = x_A + t \cdot u_x \\
+        q_y = y_A + t \cdot u_y
+    \end{cases}
+    \qquad
+    \begin{aligned}
+        dx &= x_P - q_x \\
+        dy &= y_P - q_y
+    \end{aligned}
+    \qquad
+    \begin{aligned}
+        L &= \sqrt{dx^2 + dy^2} \\
+        R_{\min} &= r_p + r_s
+    \end{aligned}
+\end{equation*}
+
+If $L < R_{\min} \Rightarrow \delta = R_{\min} - L$, with normal vector:
+\begin{equation*}
+    n_x = \frac{dx}{L}, \qquad n_y = \frac{dy}{L}
+\end{equation*}
+(If $L = 0$: $n_x = \dfrac{-u_y}{\sqrt{u_x^2 + u_y^2}}$, $n_y = \dfrac{u_x}{\sqrt{u_x^2 + u_y^2}}$.)
+
+Weights and impulse:
+\begin{equation*}
+    W = w_p + (1 - t)^2 \cdot w_A + t^2 \cdot w_B, \qquad \lambda = \frac{\delta}{W}
+\end{equation*}
+
+Position correction:
+\begin{align*}
+    x_P &= x_P + w_p \cdot \lambda \cdot n_x, & x_A &= x_A - (1 - t) \cdot w_A \cdot \lambda \cdot n_x, & x_B &= x_B - t \cdot w_B \cdot \lambda \cdot n_x \\
+    y_P &= y_P + w_p \cdot \lambda \cdot n_y, & y_A &= y_A - (1 - t) \cdot w_A \cdot \lambda \cdot n_y, & y_B &= y_B - t \cdot w_B \cdot \lambda \cdot n_y
+\end{align*}
+
+% --- SECTION 3 ---
+\section{Methods and modelling approach}
+The simulation advances time in discrete fixed steps managed by \texttt{SimulationClock} at a rate of $480\text{ ticks/s}$ ($\Delta t = 1/480\text{ s}$). A frame-time clamp (\texttt{MAX\_FRAME\_TIME = 0.1 s}) and a per-frame CPU budget (\texttt{12 ms}) prevent the simulation from freezing under heavy loads.
+\\\\
+In each step, \texttt{simulator::tick} does the following:
+\begin{enumerate}
+    \item \textbf{Mouse pull (before move):} if the user drags a moving point, \texttt{external\_pull::before\_move} pulls it toward the cursor smoothly using a spring formula.
+    \item \textbf{Verlet move:} each point remembers its previous position. \texttt{move\_points} applies air resistance $d = e^{-\gamma \Delta t}$ and gravity $g \Delta t^2$ downward (\texttt{Vec2::down()}).
+    \item \textbf{Mouse pull (after move):} if the user drags a fixed anchor, \texttt{external\_pull::after\_move} moves it toward the cursor using drag factor $\alpha = 0.3$.
+    \item \textbf{Constraints:} the solver runs \texttt{CONSTRAINT\_ITERATIONS = 4} passes to fix rod lengths, separate overlapping points, and push points away from rods.
+\end{enumerate}
+
+The main default parameters used across the application are summarized in table beneath.
+
+\begin{table}[h]
+\centering
+\caption{Default simulation and geometry parameters.}
+\label{tab:params}
+\begin{tabular}{@{}llc@{}}
+\toprule
+Parameter & Symbol / Identifier & Default value \\
+\midrule
+Air resistance & $\gamma$ (\texttt{damping}) & $0.1\ \text{s}^{-1}$ \\
+Gravitational acceleration & $g$ (\texttt{gravity}) & $9.81\ \text{m/s}^2$ \\
+Time speed multiplier & \texttt{speed} & $1.0$ \\
+Point radius & \texttt{Point::RADIUS} ($r_p$) & $0.08$ \\
+Rod width & \texttt{Rod::WIDTH} ($2 r_s$) & $0.03$ \\
+Physics tick rate & \texttt{TICKS\_PER\_SECOND} & $480.0\ \text{Hz}$ \\
+Constraint iterations & \texttt{CONSTRAINT\_ITERATIONS} & $4$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Main limitations are slight rod stretching in very long or heavy chains (because only 4 constraint passes are used) and simple collision checks ($O(N^2)$ and $O(N \cdot M)$), which can slow down very large scenes.
+
+% --- SECTION 4 ---
+\section{Program description}
+The project is written in modern C++ using C++20 modules, CMake build presets, GLFW, and Dear ImGui, organized into four layers: \texttt{model}, \texttt{service}, \texttt{viewmodel}, and \texttt{gui}.
+
+\subsection*{Input and output}
+\begin{itemize}
+    \item \textbf{Inputs:} scene topology (points with coordinates, mass, and \texttt{fixed} state; rods connecting pairs of point indices), preset selection, simulation parameters, time speed, and mouse interactions (adding, selecting, deleting, or dragging points).
+    \item \textbf{Outputs:} real-time 2D rendering of points and rods over an grid, an inspector and tabular view of current point/rod properties.
+\end{itemize}
+
+\subsection*{Instructions and functions used}
+\begin{itemize}
+    \item \texttt{simulator::tick} (\texttt{model.dynamics.simulator}): runs one physics step (mouse pull, Verlet move, and 4 constraint passes).
+    \item \texttt{external\_pull::before\_move} / \texttt{after\_move} (\texttt{model.dynamics.external\_pull}): handles dragging points with the mouse.
+    \item \texttt{Scene} (\texttt{model.scene.scene}): holds points and rods in \texttt{VectorMap} containers, checks connections, and restores the scene on stop.
+    \item \texttt{Point} (\texttt{model.scene.point}): stores \texttt{position\_}, \texttt{previous\_position\_}, \texttt{mass\_}, and \texttt{fixed\_}.
+    \item \texttt{Rod} (\texttt{model.scene.rod}): stores endpoint indices and target length $L_0$, with minimum length \texttt{MIN\_LENGTH = 2.0 * Point::RADIUS + EPSILON}.
+    \item \texttt{SimulationClock::advance} (\texttt{service.simulation\_clock}): turns frame time into fixed $1/480\text{ s}$ ticks and measures actual speed.
+    \item \texttt{SimulationSession} (\texttt{service.session}): handles \texttt{Stopped}, \texttt{Running}, and \texttt{Paused} states, saves \texttt{scene\_before\_start\_}, and runs the simulator.
+\end{itemize}
+
+% --- SECTION 5 ---
+\section{Example run}
+The application can be built and launched using the provided CMake scripts (\texttt{build.sh} / \texttt{run.sh} on Linux/macOS or \texttt{build.bat} / \texttt{run.bat} on Windows). Upon startup, the user selects one of the built-in presets defined or can create a new one.
+\\\\
+For example, loading the \emph{Simple pendulum} preset places a fixed anchor at $(0.0, 4.3)$ connected by a single rod to a dynamic point mass ($m = 1.0$) at $(3.0, 1.3)$. Pressing \emph{Start} releases the mass under $g = 9.81\ \text{m/s}^2$ and $\gamma = 0.1\ \text{s}^{-1}$, producing smooth damped oscillations. While running, clicking and dragging the mass applies the mouse pull force and immediately transfers momentum to the pendulum upon release.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{image1.png}
+    \caption{Simulation of hanging rope}
+    \label{fig:example_run}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{image2.png}
+    \caption{Funnel simulation with shapes}
+    \label{fig:example_run}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{image3.png}
+    \caption{Simulation of hanging net}
+    \label{fig:example_run}
+\end{figure}
+
+% --- SECTION 6 ---
+\section{Results and discussion}
+The solver runs stably in real time on all ten presets at $480\text{ ticks/s}$. Using fixed time steps keeps the motion consistent regardless of monitor refresh rate. Storing \texttt{previous\_position\_} inside each \texttt{Point} avoids copying the whole scene on every step.
+
+Key observations and error sources:
+\begin{itemize}
+    \item \textbf{Rod stiffness:} 4 passes work well for short pendulums and small boxes, but long chains (\emph{Hanging rope} with 14 segments, \emph{Chain bridge} with 20 segments) stretch slightly under heavy load.
+    \item \textbf{Energy loss:} besides air resistance $d = e^{-\gamma \Delta t}$, repeated position fixes cause a small amount of extra damping during strong collisions.
+    \item \textbf{Coordinate sign:} the math notes show a general formula, while the code uses \texttt{Vec2::down()} for gravity, so the vertical axis sign must match when comparing results.
+\end{itemize}
+
+% --- SECTION 7 ---
+\section{Validation}
+The simulation model was validated qualitatively and structurally through dedicated test presets and interactive checks:
+\begin{itemize}
+    \item \textbf{Energy conservation test ($\gamma = 0$):} running the \emph{Simple pendulum} preset with damping set to $0.0$ confirms sustained oscillations without runaway energy blow-up.
+    \item \textbf{Damping response ($\gamma > 0$):} increasing air resistance smoothly decays oscillation amplitude toward the static equilibrium position directly below the anchor.
+    \item \textbf{Inextensibility and mass weighting:} verifying that fixed anchors ($w = 0$) remain stationary during rod restoration and collisions, while lighter masses move proportionally farther than heavier ones (as in the \emph{Wrecking ball} preset).
+    \item \textbf{Collision robustness:} testing \emph{Funnel} and \emph{Physics sandbox} ensures that falling polygonal shapes collide with walls, floors, and other rods without passing through thin segments or collapsing to overlapping coordinates.
+    \item \textbf{State restoration:} starting, dragging, pausing, and stopping a simulation verifies that \texttt{SimulationSession::stop()} restores the exact initial snapshot (\texttt{scene\_before\_start\_}).
+\end{itemize}
+
+% --- SECTION 8 ---
+\section{Conclusions}
+A modular 2D physics simulation based on Verlet integration and Position-Based Dynamics was successfully implemented and integrated with an interactive Dear ImGui interface. Storing inverse mass and previous position per point yields a compact, efficient solver capable of simulating both chaotic pendulum systems and multi-body collision scenes in real time.
+
+Possible directions for future work include:
+\begin{itemize}
+    \item adding springs and other flexible connections,
+    \item adding friction during object collisions
+    \item adding real-time energy plots (kinetic, potential, and total mechanical energy) to quantify numerical drift over long runs.
+\end{itemize}
+
+% --- SECTION 9: AI USAGE ---
+\section{AI usage statement (mandatory)}
+I declare that this work is my own. Please tick as appropriate:
+\begin{itemize}
+\item[] \(\square\) I did \textbf{not} use AI tools while preparing this project.
+\item[] \(\boxtimes\) I used AI tools in the following scope (brief description):
+\begin{enumerate}
+    \item Help with improving the language and clarity of the report.
+    \item Help with transcribing handwritten formulas into \LaTeX.
+    \item Help with code refactoring.
+    \item Help with setting up a clean and readable GUI.
+    \item Help with cross-platform compatibility and build configuration.
+\end{enumerate}
+Usefulness of AI support: \(\boxtimes\) helpful \quad \(\square\) partially helpful \quad \(\square\) not helpful.
+\end{itemize}
+Signature: Skorzysko, Skop \hfill Date: 31.12.2026
+% --- REFERENCES ---
+\begin{thebibliography}{9}
+\bibitem{muller2007} M. M\"uller, B. Heidelberger, M. Hennix, J. Ratcliff, \emph{Position Based Dynamics}, Journal of Visual Communication and Image Representation, 18(2), 109--118, 2007.
+\bibitem{verlet1967} L. Verlet, \emph{Computer ``Experiments'' on Classical Fluids. I. Thermodynamical Properties of Lennard-Jones Molecules}, Physical Review, 159(1), 98--103, 1967.
+\end{thebibliography}
+
+\end{document}
