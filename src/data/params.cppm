@@ -33,7 +33,6 @@ export namespace params {
     const TimeParams& time_default() {
         static constexpr TimeParams X {
             .speed = 1.0,
-            .ticks_per_second = 480,
         };
         return X;
     }
