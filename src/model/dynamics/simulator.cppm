@@ -1,8 +1,10 @@
 module;
 
 #include <cmath>
+#include <iterator>
 #include <optional>
 #include <ranges>
+#include <vector>
 
 export module model.dynamics.simulator;
 
@@ -76,6 +78,8 @@ static void restore_rod_lengths(Scene& scene) {
 
 
 static void resolve_point_collision(Point& p1, Point& p2) {
+    if (p1.inverse_mass() + p2.inverse_mass() == 0.0) return;
+
     const double min_distance = 2.0 * Point::RADIUS;
     const Vec2 p1_to_p2 = p2.position() - p1.position();
     const double distance = p1_to_p2.length();
@@ -87,11 +91,10 @@ static void resolve_point_collision(Point& p1, Point& p2) {
 }
 
 static void resolve_point_collisions(Scene& scene) {
-    for (const usize p1_idx : scene.points() | std::views::keys) {
-        for (const usize p2_idx : scene.points() | std::views::keys) {
-            if (p1_idx >= p2_idx) continue;
-
-            resolve_point_collision(scene.point(p1_idx), scene.point(p2_idx));
+    auto points = scene.mutable_points();
+    for (auto it1 = points.begin(); it1 != points.end(); ++it1) {
+        for (auto it2 = std::next(it1); it2 != points.end(); ++it2) {
+            resolve_point_collision(it1->second, it2->second);
         }
     }
 }
@@ -135,6 +138,8 @@ static void push_point_and_rod_apart(
 }
 
 static void resolve_point_rod_collision(Point& point, Point& p1, Point& p2) {
+    if (point.inverse_mass() == 0.0 && p1.inverse_mass() == 0.0 && p2.inverse_mass() == 0.0) return;
+
     const Vec2 segment = p2.position() - p1.position();
     if (segment.dot(segment) < EPSILON_SQ) return;
 
@@ -150,12 +155,26 @@ static void resolve_point_rod_collision(Point& point, Point& p1, Point& p2) {
     }
 }
 
-static void resolve_point_rod_collisions(Scene& scene) {
-    for (const usize p_idx : scene.points() | std::views::keys) {
-        for (const Rod& rod : scene.rods() | std::views::values) {
-            if (rod.contains(p_idx)) continue;
+struct RodEnds final {
+    const Rod& rod;
+    Point& p1;
+    Point& p2;
+};
 
-            resolve_point_rod_collision(scene.point(p_idx), scene.point(rod.p1_idx()), scene.point(rod.p2_idx()));
+static std::vector<RodEnds> rod_ends(Scene& scene) {
+    std::vector<RodEnds> ends;
+    for (const Rod& rod : scene.rods() | std::views::values) {
+        ends.push_back({rod, scene.point(rod.p1_idx()), scene.point(rod.p2_idx())});
+    }
+    return ends;
+}
+
+static void resolve_point_rod_collisions(Scene& scene, const std::vector<RodEnds>& rods) {
+    for (auto& [p_idx, point] : scene.mutable_points()) {
+        for (const RodEnds& ends : rods) {
+            if (ends.rod.contains(p_idx)) continue;
+
+            resolve_point_rod_collision(point, ends.p1, ends.p2);
         }
     }
 }
@@ -167,10 +186,11 @@ export namespace simulator {
         move_points(scene, params, dt);
         external_pull::after_move(scene, pull, dt);
 
+        const std::vector<RodEnds> rods = rod_ends(scene);
         for (usize i = 0; i < CONSTRAINT_ITERATIONS; i++) {
             restore_rod_lengths(scene);
             resolve_point_collisions(scene);
-            resolve_point_rod_collisions(scene);
+            resolve_point_rod_collisions(scene, rods);
         }
     }
 
