@@ -1,4 +1,4 @@
-export module model.stepping.time_params;
+export module model.dynamics.time_params;
 
 import utils.ints;
 

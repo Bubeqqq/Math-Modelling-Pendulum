@@ -7,11 +7,10 @@ module;
 export module service.session;
 
 import model.dynamics.external_pull;
+import model.dynamics.simulator;
 import model.scene.scene;
 import model.scene.simulation_preset;
 import model.simulation_state;
-import model.stepping.limits;
-import model.stepping.stepper;
 import service.settings;
 import service.simulation_clock;
 import utils.ints;
@@ -19,7 +18,6 @@ import utils.pin;
 
 export class SimulationSession final : public PinObject {
     SimulationSettings& settings_;
-    Stepper stepper_;
     SimulationClock clock_{};
 
     Scene scene_{};
@@ -30,9 +28,8 @@ export class SimulationSession final : public PinObject {
     PROPERTY(const SimulationPreset*, loaded_preset)
 
 public:
-    explicit SimulationSession(SimulationSettings& settings, const PhysicsLimits& limits)
-        : settings_(settings)
-        , stepper_(limits) {}
+    explicit SimulationSession(SimulationSettings& settings)
+        : settings_(settings) {}
 
     GET const Scene& scene() const noexcept {
         return scene_;
@@ -97,7 +94,7 @@ public:
         if (!is_running()) return;
 
         clock_.advance(frame_dt, settings_.time(), [&](const double tick_dt) {
-            stepper_.tick(scene_, settings_.physics(), tick_dt, pull);
+            simulator::tick(scene_, settings_.physics(), tick_dt, pull);
         });
     }
 

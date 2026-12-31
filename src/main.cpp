@@ -14,7 +14,7 @@ import viewmodel.app;
 
 int main() {
     auto settings = SimulationSettings(params::simulation_default(), params::time_default());
-    auto session = SimulationSession(settings, params::physics_limits());
+    auto session = SimulationSession(settings);
     auto editing = SceneEditing(session);
     auto drag = DragService(session, editing);
     auto camera = Camera(CameraSettings {

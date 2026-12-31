@@ -8,7 +8,7 @@ module;
 
 export module service.simulation_clock;
 
-import model.stepping.time_params;
+import model.dynamics.time_params;
 import utils.ints;
 
 using Clock = std::chrono::steady_clock;

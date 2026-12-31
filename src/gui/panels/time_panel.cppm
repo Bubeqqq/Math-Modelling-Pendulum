@@ -5,7 +5,7 @@ module;
 export module gui.panels.time_panel;
 
 import gui.common.widgets;
-import model.stepping.time_params;
+import model.dynamics.time_params;
 import utils.ints;
 import utils.pin;
 import viewmodel.panels.settings;

@@ -64,7 +64,7 @@ public:
         , pointer_(session, editing, drag, viewport_, selection_, tools_)
         , drawing_(session, drag, selection_, tools_, pointer_)
         , overlay_(session, settings, tools_, pointer_)
-        , simulation_(session, settings)
+        , simulation_(session)
         , presets_(session, viewport_, presets)
         , settings_(settings)
         , lists_(session, selection_)
